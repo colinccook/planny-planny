@@ -13,6 +13,10 @@ This capability helps a household plan, decide, or collaborate with less frictio
 3. Confirm the action and review the resulting state.
 4. Return later to see the state preserved and, where applicable, synchronised for other household members.
 
+An edit link never opens a new todo form. When a todo is missing or no
+longer accessible, go back to the day. If loading fails temporarily, retry
+from the edit screen.
+
 ## Screenshots and visual walkthrough
 
 Capture these states at the mobile viewport (390×844) and add the resulting images under `docs/screenshots/todos/`:
@@ -22,7 +26,7 @@ Capture these states at the mobile viewport (390×844) and add the resulting ima
 | Entry point | `01-entry.png` |
 | In-progress or empty state | `02-in-progress.png` |
 | Completed state | `03-complete.png` |
-| Edge case or permission state | `04-edge-case.png` |
+| Todo unavailable | [Mobile screenshot](../screenshots/todo-edit-unavailable.png) |
 
 The Playwright BDD scenarios are the source of truth for the journey. A scenario can save a snapshot with `await page.screenshot({ path: 'docs/screenshots/todos/04-edge-case.png', fullPage: true })`; keep screenshots deterministic and refresh them when the behaviour changes.
 

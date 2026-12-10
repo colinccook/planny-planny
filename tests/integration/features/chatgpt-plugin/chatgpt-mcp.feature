@@ -73,6 +73,15 @@ Feature: ChatGPT MCP Endpoint
     When I ask the current MCP endpoint about the household meal history
     Then listing the past meals two at a time pages through every meal exactly once
 
+  @pr-smoke
+  Scenario: A busy day can be listed in bounded pages without repeats
+    Given the household has three meals on one day and a meal on the next day
+    Then a cursor lists those four meals exactly once at two meals per page
+
+  Scenario: History summaries include meals and ingredients beyond the API row cap
+    Given the household has over a thousand meals and ingredients in the requested history
+    Then the current MCP summaries cover the complete household history
+
   Scenario: An honoured guest can summarise meal history
     Given I am signed in as an honoured guest of a household for the plugin
     When I call current MCP tool "get_meal_history" through Supabase OAuth with arguments:

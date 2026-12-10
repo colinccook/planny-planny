@@ -174,7 +174,7 @@ describe('ChatGPT MCP tool definitions', () => {
       ingredients: ['Fish', 'Potato'],
     }]
     const handler = createMcpHandler(
-      () => createChatGptMcpServer(async () => ({ meals, has_more: false, next_from: null })),
+      () => createChatGptMcpServer(async () => ({ meals, has_more: false, next_from: null, next_cursor: null })),
     )
     const response = await handler.fetch(new Request('http://localhost/mcp', {
       method: 'POST',
@@ -199,6 +199,7 @@ describe('ChatGPT MCP tool definitions', () => {
       meals,
       has_more: false,
       next_from: null,
+      next_cursor: null,
     })
   })
 

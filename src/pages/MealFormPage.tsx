@@ -1,8 +1,9 @@
 import { useParams, useNavigate } from 'react-router-dom'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useHousehold } from '../hooks/useHousehold'
-import { useMealPlans } from '../hooks/useMealPlans'
+import { useMealPlan } from '../hooks/useMealPlans'
 import AddMealView from '../components/calendar/AddMealView'
+import EditRecordUnavailable from '../components/calendar/EditRecordUnavailable'
 import { SkeletonFormField } from '../components/ui/Skeleton'
 
 function MealFormSkeleton() {
@@ -22,14 +23,8 @@ export default function MealFormPage() {
   const navigate = useNavigate()
   const { currentHousehold, isLoading } = useHousehold()
 
-  const { data: meals = [], isLoading: mealsLoading } = useMealPlans(
-    currentHousehold?.id,
-    date ?? '',
-    date ?? '',
-  )
-
-  const existingMeal = mealId ? meals.find((m) => m.id === mealId) : undefined
-  const showSkeleton = isLoading || (mealId !== undefined && mealsLoading)
+  const meal = useMealPlan(currentHousehold?.id, mealId)
+  const showSkeleton = isLoading || (mealId && meal.data === undefined && meal.isFetching)
 
   return (
     <AnimatePresence mode="wait">
@@ -46,6 +41,13 @@ export default function MealFormPage() {
         <div className="p-8 text-center">
           <p className="text-gray-500">Invalid page.</p>
         </div>
+      ) : mealId && !meal.data ? (
+        <EditRecordUnavailable
+          key="unavailable"
+          record="meal"
+          date={date}
+          retry={meal.isError ? () => { void meal.refetch() } : undefined}
+        />
       ) : (
         <motion.div
           key="content"
@@ -54,9 +56,10 @@ export default function MealFormPage() {
           transition={{ duration: 0.25, ease: [0.34, 1.56, 0.64, 1] }}
         >
           <AddMealView
+            key={`${currentHousehold.id}:${date}:${mealId ?? 'add'}`}
             householdId={currentHousehold.id}
             date={date}
-            existingMeal={existingMeal}
+            existingMeal={meal.data ?? undefined}
             onBack={() => navigate(`/calendar/${date}`)}
             onSaved={() => navigate(`/calendar/${date}`)}
           />

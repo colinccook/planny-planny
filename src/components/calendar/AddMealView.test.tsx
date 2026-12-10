@@ -12,19 +12,8 @@ vi.mock('../../lib/supabase', () => ({
   },
 }))
 
-const mockCreateMutateAsync = vi.fn()
-const mockSetIngredientsMutateAsync = vi.fn()
-
 vi.mock('../../hooks/useMealPlans', () => ({
-  useCreateMealPlan: () => ({
-    mutateAsync: mockCreateMutateAsync,
-    isPending: false,
-  }),
-  useUpdateMealPlan: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useSetMealIngredients: () => ({
-    mutateAsync: mockSetIngredientsMutateAsync,
-    isPending: false,
-  }),
+  useSaveMealPlan: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 
 vi.mock('../../hooks/useIngredients', () => ({

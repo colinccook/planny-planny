@@ -2,7 +2,7 @@ name: Test & Deploy
 
 # Runs on pushes to main only: lint, component BDD, integration BDD,
 # Lighthouse, then migrations → Edge Functions → GitHub Pages (www.plannyplanny.uk).
-# Pull requests are covered by .github/workflows/pr-tests.yml (unit tests).
+# Pull requests have separate, non-deploying checks in pr-tests.yml.
 
 on:
   push:

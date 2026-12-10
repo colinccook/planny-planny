@@ -47,6 +47,7 @@ export const queryKeys = {
     startDate !== undefined && endDate !== undefined
       ? ['meal-plans', householdId, startDate, endDate]
       : ['meal-plans', householdId],
+  mealPlan: (householdId: Hh, id: Hh): QueryKey => ['meal-plans', householdId, 'detail', id],
   mealIdeas: (householdId: Hh, startDate?: string, endDate?: string): QueryKey =>
     startDate !== undefined && endDate !== undefined
       ? ['meal-ideas', householdId, startDate, endDate]
@@ -55,6 +56,8 @@ export const queryKeys = {
     startDate !== undefined && endDate !== undefined
       ? ['todo-items', householdId, startDate, endDate]
       : ['todo-items', householdId],
+  todoItem: (householdId: Hh, id?: string): QueryKey =>
+    id === undefined ? ['todo-detail', householdId] : ['todo-detail', householdId, id],
   reactions: (
     householdId: Hh,
     targetType?: string,
@@ -108,56 +111,26 @@ export const queryKeys = {
  *
  * Keep this list in sync with the queries declared above.
  */
-type Invalidator = (qc: QueryClient, householdId: string) => void
-
-const INVALIDATIONS: Record<HouseholdTable, Invalidator> = {
-  meal_plans: (qc, hh) => {
-    qc.invalidateQueries({ queryKey: queryKeys.mealPlans(hh) })
-    qc.invalidateQueries({ queryKey: queryKeys.planStreak(hh) })
-  },
-  meal_ideas: (qc, hh) => {
-    qc.invalidateQueries({ queryKey: queryKeys.mealIdeas(hh) })
-    qc.invalidateQueries({ queryKey: queryKeys.reactions(hh, 'meal_idea') })
-  },
-  todo_items: (qc, hh) => {
-    qc.invalidateQueries({ queryKey: queryKeys.todoItems(hh) })
-  },
-  reactions: (qc, hh) => {
-    qc.invalidateQueries({ queryKey: queryKeys.reactions(hh) })
-  },
-  day_contexts: (qc, hh) => {
-    qc.invalidateQueries({ queryKey: queryKeys.dayContexts(hh) })
-  },
-  ingredients: (qc, hh) => {
-    qc.invalidateQueries({ queryKey: queryKeys.ingredients(hh) })
-    qc.invalidateQueries({ queryKey: queryKeys.ingredientUsageStats(hh) })
-  },
-  day_placeholders: (qc, hh) => {
-    qc.invalidateQueries({ queryKey: queryKeys.dayPlaceholders(hh) })
-  },
-  household_members: (qc, hh) => {
-    qc.invalidateQueries({ queryKey: queryKeys.householdMembers(hh) })
-    qc.invalidateQueries({ queryKey: queryKeys.myHouseholds() })
-  },
-  households: (qc, hh) => {
-    qc.invalidateQueries({ queryKey: queryKeys.household(hh) })
-    qc.invalidateQueries({ queryKey: queryKeys.myHouseholds() })
-  },
-  meal_plan_ingredients: (qc, hh) => {
-    qc.invalidateQueries({ queryKey: queryKeys.mealPlanIngredients(hh) })
-    qc.invalidateQueries({ queryKey: queryKeys.mealPlans(hh) })
-    qc.invalidateQueries({ queryKey: queryKeys.ingredientUsageStats(hh) })
-  },
-  meal_outcomes: (qc, hh) => {
-    qc.invalidateQueries({ queryKey: queryKeys.mealOutcomes(hh) })
-    // The meal cards show outcome state inline, so refresh meal plans
-    // too so styling (happy / neutral) updates with realtime changes.
-    qc.invalidateQueries({ queryKey: queryKeys.mealPlans(hh) })
-    // The cached public counter aggregates over meal_outcomes — bump
-    // it so a tab on the welcome page sees changes within one
-    // refetch interval rather than waiting for the daily cron.
-    qc.invalidateQueries({ queryKey: queryKeys.publicStat('successful_meals_total') })
-  },
+const INVALIDATIONS: Record<HouseholdTable, (householdId: string) => QueryKey[]> = {
+  meal_plans: (hh) => [
+    queryKeys.mealPlans(hh), queryKeys.planStreak(hh), queryKeys.mealOutcomes(hh),
+    queryKeys.ingredientUsageStats(hh),
+  ],
+  meal_ideas: (hh) => [queryKeys.mealIdeas(hh), queryKeys.reactions(hh, 'meal_idea')],
+  todo_items: (hh) => [queryKeys.todoItems(hh), queryKeys.todoItem(hh)],
+  reactions: (hh) => [queryKeys.reactions(hh)],
+  day_contexts: (hh) => [queryKeys.dayContexts(hh)],
+  ingredients: (hh) => [queryKeys.ingredients(hh), queryKeys.ingredientUsageStats(hh)],
+  day_placeholders: (hh) => [queryKeys.dayPlaceholders(hh)],
+  household_members: (hh) => [queryKeys.householdMembers(hh), queryKeys.myHouseholds()],
+  households: (hh) => [queryKeys.household(hh), queryKeys.myHouseholds()],
+  meal_plan_ingredients: (hh) => [
+    queryKeys.mealPlanIngredients(hh), queryKeys.mealPlans(hh), queryKeys.ingredientUsageStats(hh),
+  ],
+  meal_outcomes: (hh) => [
+    queryKeys.mealOutcomes(hh), queryKeys.mealPlans(hh),
+    queryKeys.publicStat('successful_meals_total'),
+  ],
 }
 
 /**
@@ -167,10 +140,18 @@ const INVALIDATIONS: Record<HouseholdTable, Invalidator> = {
  */
 export function invalidateAfter(
   qc: QueryClient,
-  table: HouseholdTable,
+  tables: HouseholdTable | readonly HouseholdTable[],
   householdId: string,
 ): void {
-  INVALIDATIONS[table](qc, householdId)
+  const keys = (typeof tables === 'string' ? [tables] : tables)
+    .flatMap((table) => INVALIDATIONS[table](householdId))
+  const seen = new Set<string>()
+  for (const queryKey of keys) {
+    const key = JSON.stringify(queryKey)
+    if (seen.has(key)) continue
+    seen.add(key)
+    void qc.invalidateQueries({ queryKey })
+  }
 }
 
 /** Tables that have a `household_id` column we can filter realtime on. */

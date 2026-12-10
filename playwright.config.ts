@@ -45,7 +45,9 @@ export default defineConfig({
     {
       name: 'integration',
       testDir: integrationTestDir,
-      use: mobileViewport,
+      // Route-based failure injection must see app requests before the PWA
+      // worker handles them.
+      use: { ...mobileViewport, serviceWorkers: 'block' },
     },
     {
       name: 'component',

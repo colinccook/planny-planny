@@ -2,11 +2,7 @@ import { useState, useMemo, useRef } from 'react'
 import FullScreenView from '../ui/FullScreenView'
 import Tray from '../ui/Tray'
 import IngredientTag from '../ingredients/IngredientTag'
-import {
-  useCreateMealPlan,
-  useUpdateMealPlan,
-  useSetMealIngredients,
-} from '../../hooks/useMealPlans'
+import { useSaveMealPlan } from '../../hooks/useMealPlans'
 import type { MealPlanWithIngredients } from '../../hooks/useMealPlans'
 import {
   useIngredients,
@@ -53,17 +49,13 @@ export default function AddMealView({
   const [showDropdown, setShowDropdown] = useState(false)
   const searchRef = useRef<HTMLInputElement>(null)
 
-  const createMeal = useCreateMealPlan()
-  const updateMeal = useUpdateMealPlan()
-  const setMealIngredients = useSetMealIngredients()
+  const saveMeal = useSaveMealPlan()
+  const [saveError, setSaveError] = useState(false)
   const createIngredient = useCreateIngredient()
   const { data: allIngredients = [] } = useIngredients(householdId)
   const { data: usageStats = [] } = useIngredientUsageStats(householdId)
 
-  const isPending =
-    createMeal.isPending ||
-    updateMeal.isPending ||
-    setMealIngredients.isPending
+  const isPending = saveMeal.isPending
 
   const selectedIds = useMemo(
     () => new Set(selectedIngredients.map((i) => i.id)),
@@ -142,34 +134,19 @@ export default function AddMealView({
     const trimmedTitle = title.trim()
     if (!trimmedTitle) return
 
-    const ingredientIds = selectedIngredients.map((i) => i.id)
-
-    if (existingMeal) {
-      await updateMeal.mutateAsync({
-        id: existingMeal.id,
+    setSaveError(false)
+    try {
+      await saveMeal.mutateAsync({
+        id: existingMeal?.id,
         householdId,
-        title: trimmedTitle,
-        description: description.trim() || null,
-      })
-      await setMealIngredients.mutateAsync({
-        mealPlanId: existingMeal.id,
-        householdId,
-        ingredientIds,
-      })
-    } else {
-      const newMeal = await createMeal.mutateAsync({
-        household_id: householdId,
         date,
         title: trimmedTitle,
         description: description.trim() || null,
+        ingredientIds: selectedIngredients.map((ingredient) => ingredient.id),
       })
-      if (ingredientIds.length > 0) {
-        await setMealIngredients.mutateAsync({
-          mealPlanId: newMeal.id,
-          householdId,
-          ingredientIds,
-        })
-      }
+    } catch {
+      setSaveError(true)
+      return
     }
     onSaved()
   }
@@ -240,6 +217,11 @@ export default function AddMealView({
 
         {/* Save button */}
         <div className="mt-6 pb-4">
+          {saveError && (
+            <p role="alert" className="mb-2 text-sm text-red-700">
+              Could not save the meal. Please try again.
+            </p>
+          )}
           <button
             type="button"
             onClick={handleSave}

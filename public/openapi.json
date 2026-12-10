@@ -312,7 +312,7 @@
       "post": {
         "operationId": "copyOrMoveMeal",
         "summary": "Copy (or move) a meal to another date",
-        "description": "Creates a copy of the meal on target_date, preserving ingredient links. Set move=true to also delete the original (i.e. reschedule).",
+        "description": "Copy a meal and its ingredient links to target_date. Set move=true to reschedule the original in place, keeping its reactions and outcome.",
         "parameters": [
           { "$ref": "#/components/parameters/resourceId" },
           { "$ref": "#/components/parameters/householdId" }
@@ -321,7 +321,7 @@
           "required": true,
           "content": { "application/json": { "schema": { "type": "object", "required": ["target_date"], "properties": {
             "target_date": { "type": "string", "format": "date" },
-            "move":        { "type": "boolean", "description": "If true, delete the original (reschedule). Default false (copy)." }
+            "move":        { "type": "boolean", "description": "If true, reschedule the original meal in place. Default false (copy)." }
           } } } }
         },
         "responses": {

@@ -1,5 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/server'
 import { z } from 'zod'
+import { mealCursorPattern } from './mealHistory.ts'
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Use YYYY-MM-DD')
 const id = z.string().uuid()
@@ -219,16 +220,18 @@ export const CHATGPT_TOOL_DEFINITIONS = [
   {
     name: 'list_meals',
     title: 'List planned meals',
-    description: 'List individual planned meals in the active household for an optional date range (default: today to six days ahead), including their ingredients. Results are paged: when has_more is true, call again with from set to next_from. For questions about history, rotation or inspiration over months, prefer get_meal_history.',
+    description: 'List individual planned meals in the active household for an optional date range (default: today to six days ahead), including their ingredients. When has_more is true, call again with cursor set to next_cursor and keep the original date range. For questions about history, rotation or inspiration over months, prefer get_meal_history.',
     inputSchema: z.object({
       from: date.optional(),
       to: date.optional(),
       limit: z.number().int().min(1).max(LIST_MEALS_MAX_LIMIT).optional(),
+      cursor: z.string().regex(mealCursorPattern).optional(),
     }),
     outputSchema: z.object({
       meals: z.array(listedMeal),
       has_more: z.boolean(),
       next_from: date.nullable(),
+      next_cursor: z.string().nullable(),
     }),
     annotations: readOnly,
     _meta: oauthMeta,
@@ -462,7 +465,7 @@ export function toolText(toolName: ChatGptToolName, result: Record<string, unkno
 
 export const SERVER_INSTRUCTIONS =
   'Use the active Planny Planny household, shared with the app. Use list_households to discover memberships and the active household; if none is active, ask the user to choose and use switch_household. A sole household is selected automatically. Confirm before switching households or making destructive changes. Read current records before updating or deleting them. '
-  + 'Tool results include the full JSON data in their text content. For questions about what the household has eaten over weeks or months, what has not been eaten for a while, or ideas inspired by past meals, call get_meal_history rather than listing every day. For questions about ingredients the household uses most or should eat more of, call get_ingredient_stats. Use list_meals for specific dates; it is paged, so follow next_from when has_more is true.'
+  + 'Tool results include the full JSON data in their text content. For questions about what the household has eaten over weeks or months, what has not been eaten for a while, or ideas inspired by past meals, call get_meal_history rather than listing every day. For questions about ingredients the household uses most or should eat more of, call get_ingredient_stats. Use list_meals for specific dates; follow next_cursor with the same date range when has_more is true.'
 
 export function createChatGptMcpServer(
   execute: (toolName: string, args: Record<string, unknown>) => Promise<unknown>,

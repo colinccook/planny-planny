@@ -79,7 +79,12 @@ interface HistoryResults {
   history: { from: string; to: string; total_meals: number; dishes: DishHistoryResult[] }
   historyText: string | null
   stats: { ingredients: IngredientStatResult[] }
-  pages: { meals: ListedMealResult[]; has_more: boolean; next_from: string | null }[]
+  pages: {
+    meals: ListedMealResult[]
+    has_more: boolean
+    next_from: string | null
+    next_cursor: string | null
+  }[]
 }
 
 interface PluginWorld {
@@ -1435,6 +1440,70 @@ Then('listing the past meals two at a time pages through every meal exactly once
   expect(ids).toHaveLength(6)
   const salad = pages.flatMap((pageResult) => pageResult.meals).find((meal) => meal.title === 'Salad')
   expect(salad?.ingredients).toEqual(['Chicken'])
+})
+
+Given('the household has three meals on one day and a meal on the next day', async () => {
+  const householdId = world.householdId
+  if (!householdId) throw new Error('No current MCP household')
+  const { error } = await getAdminClient().from('meal_plans').insert([
+    ...['Breakfast', 'Lunch', 'Dinner'].map((title) => ({
+      title, date: daysAgo(2), household_id: householdId, created_at: '2026-01-01T10:00:00.123456Z',
+    })),
+    { title: 'Soup', date: daysAgo(1), household_id: householdId, created_at: '2026-01-01T10:00:00.123456Z' },
+  ])
+  if (error) throw error
+})
+
+Then('a cursor lists those four meals exactly once at two meals per page', async ({ page, session }) => {
+  await authorizeCurrentMcp(page, session, async (token) => {
+    const args = { from: daysAgo(2), to: daysAgo(1), limit: 2 }
+    const first = currentStructuredContent(
+      await callCurrentMcpTool(token, 'list_meals', args),
+    ) as HistoryResults['pages'][number]
+    expect(first.meals).toHaveLength(2)
+    expect(first.has_more).toBe(true)
+    expect(first.next_from).toBeNull()
+    expect(first.next_cursor).toEqual(expect.any(String))
+    const second = currentStructuredContent(
+      await callCurrentMcpTool(token, 'list_meals', { ...args, cursor: first.next_cursor }),
+    ) as HistoryResults['pages'][number]
+    expect(second.meals).toHaveLength(2)
+    expect(second.has_more).toBe(false)
+    const listed = [...first.meals, ...second.meals].map((meal) => meal.title).sort()
+    expect(listed).toEqual(['Breakfast', 'Dinner', 'Lunch', 'Soup'])
+  })
+})
+
+Given('the household has over a thousand meals and ingredients in the requested history', async () => {
+  const householdId = world.householdId
+  if (!householdId) throw new Error('No current MCP household')
+  const admin = getAdminClient()
+  for (let start = 0; start < 1_003; start += 250) {
+    const indexes = Array.from({ length: Math.min(250, 1_003 - start) }, (_, index) => start + index)
+    const inserts = await Promise.all([
+      admin.from('meal_plans').insert(indexes.map(() => ({
+        household_id: householdId, title: 'Curry', date: daysAgo(2),
+      }))),
+      admin.from('ingredients').insert(indexes.map((index) => ({
+        household_id: householdId, name: `History ingredient ${index}`,
+      }))),
+    ])
+    for (const { error } of inserts) if (error) throw error
+  }
+})
+
+Then('the current MCP summaries cover the complete household history', async ({ page, session }) => {
+  await authorizeCurrentMcp(page, session, async (token) => {
+    const args = { from: daysAgo(3), to: daysAgo(1) }
+    const history = currentStructuredContent(await callCurrentMcpTool(token, 'get_meal_history', args))
+    const stats = currentStructuredContent(
+      await callCurrentMcpTool(token, 'get_ingredient_stats', args),
+    ) as HistoryResults['stats']
+    expect(history.total_meals).toBe(1_003)
+    expect(history.dishes).toMatchObject([{ title: 'Curry', times_planned: 1_003 }])
+    expect(stats.ingredients).toHaveLength(1_003)
+    expect(stats.ingredients.every((ingredient) => ingredient.meal_count === 0)).toBe(true)
+  })
 })
 
 Then('the MCP error code is {int}', async ({ page: _page }, code: number) => {

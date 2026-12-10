@@ -79,14 +79,14 @@ what happens:
  ┌──────────────┐    1. user clicks Save
  │  MealForm    │ ───────────────────────▶
  └──────────────┘                         ┌──────────────────┐
-                                          │ useCreateMealPlan │  (hooks/useMealPlans.ts)
+                                          │ useSaveMealPlan   │  (hooks/useMealPlans.ts)
                                           └──────────────────┘
-                                                   │  2. supabase.from('meal_plans').insert(...)
+                                                   │  2. supabase.rpc('save_meal_plan', ...)
                                                    ▼
                                           ┌──────────────────┐
                                           │  Supabase REST   │  → Postgres (RLS-checked)
                                           └──────────────────┘
-                                                   │  3. row written
+                                                   │  3. meal and ingredients saved atomically
                                                    ▼
                                           ┌──────────────────┐
                                           │   Postgres       │

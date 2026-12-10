@@ -31,7 +31,8 @@ database* by RLS policies, not in the UI. → [docs/permissions.md](docs/permiss
 
 - **🗓️ [Perpetual calendar](docs/features/meal-calendar.md).** A mobile-first, swipeable scrolling calendar
   of meals with day themes ("Oily Fish Monday") and per-day headcounts
-  (adults, children, visitors).
+    (adults, children, visitors). A move keeps the meal's ingredients,
+    reactions and recorded outcome.
 - **🥕 [Ingredient tracking](docs/features/ingredients.md).** Tag meals with ingredients, star favourites
   to encourage variety, and get overuse warnings (hello, chicken!).
 - **👨‍👩‍👧 [Households](docs/features/households.md).** Invite family by email; users can belong to several
@@ -67,9 +68,9 @@ not luck:
 - **Unit tests (Vitest)** beside every piece of pure logic in `src/lib/`
   and `src/hooks/`, with test names that describe behaviour, never
   implementation — refactors don't force renames.
-- **CI gates everything:** unit tests on every PR; lint, type-check, both
-  BDD suites and Lighthouse on every push to `main`. A red pipeline blocks
-  deploy. → [dr-013](docs/drs/dr-013-continuous-integration.md)
+- **CI gates everything:** unit tests, lint, type-checking and focused
+  Supabase integration smoke on PRs. The full `main` pipeline still gates
+  deploy. → [dr-023](docs/drs/dr-023-premerge-smoke-checks.md)
 - **Continuous delivery:** every green push to `main` auto-deploys
   migrations, Edge Functions and the static frontend. → [docs/deployment.md](docs/deployment.md)
 - **The schema can't drift:** append-only SQL migrations, RLS on every

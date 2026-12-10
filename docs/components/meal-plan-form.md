@@ -8,7 +8,7 @@ This component packages a repeatable piece of the Planny Planny interface so use
 
 ## Source and lookup
 
-- [Authoritative source: `MealPlanForm.tsx`](../src/components/calendar/MealPlanForm.tsx)
+- [Authoritative source: `MealPlanForm.tsx`](../../src/components/calendar/MealPlanForm.tsx)
 - [Search all `!MealPlanForm` references](https://github.com/colinccook/planny-planny/search?q=!MealPlanForm&type=code)
 - [Find tests that render or drive it](https://github.com/colinccook/planny-planny/search?q=!MealPlanForm+repo%3Acolinccook%2Fplanny-planny&type=code)
 - [Canonical !UiComponents index](../ui-components.md)
@@ -16,7 +16,7 @@ This component packages a repeatable piece of the Planny Planny interface so use
 ## Dependencies
 
 - `import { useState, useMemo, useRef, type FormEvent } from 'react'`
-- `import { useCreateMealPlan, useUpdateMealPlan, useSetMealIngredients } from '../../hooks/useMealPlans'`
+- `import { useSaveMealPlan } from '../../hooks/useMealPlans'`
 - `import type { MealPlanWithIngredients } from '../../hooks/useMealPlans'`
 - `import { useIngredients, useCreateIngredient } from '../../hooks/useIngredients'`
 - `import IngredientTag from '../ingredients/IngredientTag'`

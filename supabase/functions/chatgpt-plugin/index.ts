@@ -51,7 +51,7 @@
 // Error shape:   { error: string }
 // Success shape: documented in public/openapi.json
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2'
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { withOAuthProtectedResource, withSupabase } from '@supabase/server'
 import type { Database } from '../../../src/types/database.ts'
@@ -60,7 +60,9 @@ import {
   groupMealsByDish,
   type HistoryIngredient,
   type HistoryMealRow,
+  collectHistoryRows,
   pageMealsByDate,
+  parseMealCursor,
   summariseIngredients,
 } from '../_shared/mealHistory.ts'
 import { listPluginHouseholds, PluginHouseholdError, resolvePluginHousehold, switchPluginHousehold } from '../_shared/pluginHouseholds.ts'
@@ -166,15 +168,35 @@ async function fetchHistoryMeals(
   from: string,
   to: string,
 ): Promise<HistoryMealRow[]> {
-  const { data, error } = await supabase
-    .from('meal_plans')
-    .select(HISTORY_MEAL_SELECT)
-    .eq('household_id', householdId)
-    .gte('date', from)
-    .lte('date', to)
-    .order('date', { ascending: true })
-  if (error) throw new Error(error.message)
-  return toHistoryMealRows(data)
+  return collectHistoryRows(async (after, limit) => {
+    let query = supabase
+      .from('meal_plans')
+      .select(HISTORY_MEAL_SELECT)
+      .eq('household_id', householdId)
+      .gte('date', from)
+      .lte('date', to)
+      .order('id')
+      .limit(limit)
+    if (after) query = query.gt('id', after)
+    const { data, error } = await query
+    if (error) throw new Error(error.message)
+    return toHistoryMealRows(data)
+  })
+}
+
+async function fetchHouseholdIngredients(supabase: ReturnType<typeof createClient>, householdId: string) {
+  return collectHistoryRows<HistoryIngredient>(async (after, limit) => {
+    let query = supabase
+      .from('ingredients')
+      .select('id, name, starred, warning')
+      .eq('household_id', householdId)
+      .order('id')
+      .limit(limit)
+    if (after) query = query.gt('id', after)
+    const { data, error } = await query
+    if (error) throw new Error(error.message)
+    return data ?? []
+  })
 }
 
 async function parseBody(req: Request): Promise<Record<string, unknown> | Response> {
@@ -282,7 +304,8 @@ const MCP_TOOLS = [
       properties: {
         from: { type: 'string', description: 'Start date YYYY-MM-DD (defaults to today)' },
         to: { type: 'string', description: 'End date YYYY-MM-DD (defaults to today +6 days)' },
-        limit: { type: 'integer', description: 'Maximum meals per page (default 100, max 365). Follow next_from when has_more is true.' },
+        limit: { type: 'integer', description: 'Maximum meals per page (default 100, max 365).' },
+        cursor: { type: 'string', description: 'Use next_cursor from the previous page with the same date range.' },
       },
     },
   },
@@ -315,13 +338,12 @@ const MCP_TOOLS = [
   },
   {
     name: 'copy_meal',
-    description: 'Copy (or move) a meal to another date.',
+    description: 'Copy a meal to another date without changing the original.',
     inputSchema: {
       type: 'object',
       properties: {
         id: { type: 'string', description: 'Meal ID' },
         target_date: { type: 'string', description: 'Destination date YYYY-MM-DD' },
-        move: { type: 'boolean', description: 'true = delete original after copying' },
       },
       required: ['id', 'target_date'],
     },
@@ -652,25 +674,35 @@ async function executeMcpTool(
     const limit = typeof args.limit === 'number'
       ? Math.min(Math.max(Math.trunc(args.limit), 1), LIST_MEALS_MAX_LIMIT)
       : LIST_MEALS_DEFAULT_LIMIT
-    const { data, error } = await supabase
+    const cursor = typeof args.cursor === 'string' ? parseMealCursor(args.cursor) : undefined
+    let query = supabase
       .from('meal_plans')
-      .select('id, title, description, date, ingredients:meal_plan_ingredients(ingredients(name))')
+      .select('id, title, description, date, created_at, ingredients:meal_plan_ingredients(ingredients(name))')
       .eq('household_id', hid)
       .gte('date', from)
       .lte('date', to)
       .order('date', { ascending: true })
       .order('created_at', { ascending: true })
+      .order('id', { ascending: true })
       .limit(limit + 1)
+    if (cursor) {
+      const { date, created_at: created, id } = cursor
+      query = query.or(
+        `date.gt.${date},and(date.eq.${date},created_at.gt.${created}),and(date.eq.${date},created_at.eq.${created},id.gt.${id})`,
+      )
+    }
+    const { data, error } = await query
     if (error) throw new Error(error.message)
     interface ListedMealRow {
       id: string
       title: string
       description: string | null
       date: string
+      created_at: string
       ingredients: { ingredients: { name: string } | null }[] | null
     }
     const rows = (data ?? []) as unknown as ListedMealRow[]
-    const { page, has_more, next_from } = pageMealsByDate(rows, limit)
+    const { page, has_more, next_from, next_cursor } = pageMealsByDate(rows, limit)
     const meals = page.map((row) => ({
       id: row.id,
       title: row.title,
@@ -681,7 +713,7 @@ async function executeMcpTool(
         .filter((name): name is string => typeof name === 'string')
         .sort((a, b) => a.localeCompare(b)),
     }))
-    return { meals, has_more, next_from }
+    return { meals, has_more, next_from, next_cursor }
   }
 
   if (toolName === 'get_meal_history') {
@@ -694,18 +726,14 @@ async function executeMcpTool(
   if (toolName === 'get_ingredient_stats') {
     const from = typeof args.from === 'string' ? args.from : yearAgo()
     const to = typeof args.to === 'string' ? args.to : today()
-    const [rows, { data: householdIngredients, error }] = await Promise.all([
+    const [rows, householdIngredients] = await Promise.all([
       fetchHistoryMeals(supabase, hid, from, to),
-      supabase
-        .from('ingredients')
-        .select('id, name, starred, warning')
-        .eq('household_id', hid),
+      fetchHouseholdIngredients(supabase, hid),
     ])
-    if (error) throw new Error(error.message)
     return {
       from,
       to,
-      ingredients: summariseIngredients(rows, (householdIngredients ?? []) as HistoryIngredient[]),
+      ingredients: summariseIngredients(rows, householdIngredients),
     }
   }
 
@@ -747,61 +775,15 @@ async function executeMcpTool(
     return { meal: data }
   }
 
-  if (toolName === 'copy_meal') {
-    const id = args.id
-    const targetDate = args.target_date
-    if (typeof id !== 'string') throw new Error('id is required')
-    if (typeof targetDate !== 'string') throw new Error('target_date is required')
-    const { data: original, error: fetchError } = await supabase
-      .from('meal_plans')
-      .select('id, title, description, meal_plan_ingredients(ingredient_id)')
-      .eq('id', id)
-      .eq('household_id', hid)
-      .single()
-    if (fetchError || !original) throw new Error('Meal not found')
-    const { data: copy, error: insertError } = await supabase
-      .from('meal_plans')
-      .insert({ household_id: hid, title: original.title, description: original.description, date: targetDate })
-      .select('id, title, description, date, household_id, created_at')
-      .single()
-    if (insertError) throw new Error(insertError.message)
-
-    const ingredientIds = (original.meal_plan_ingredients ?? []).map(
-      (ingredient: { ingredient_id: string }) => ingredient.ingredient_id,
-    )
-    if (ingredientIds.length > 0) {
-      const { error: ingredientError } = await supabase
-        .from('meal_plan_ingredients')
-        .insert(ingredientIds.map((ingredientId: string) => ({
-          meal_plan_id: copy.id,
-          ingredient_id: ingredientId,
-        })))
-      if (ingredientError) {
-        const { error: cleanupError } = await supabase
-          .from('meal_plans')
-          .delete()
-          .eq('id', copy.id)
-        if (cleanupError) {
-          throw new Error(
-            `${ingredientError.message}; failed to remove incomplete copy: ${cleanupError.message}`,
-          )
-        }
-        throw new Error(ingredientError.message)
-      }
-    }
-    return { meal: copy }
-  }
-
-  if (toolName === 'move_meal') {
+  if (toolName === 'copy_meal' || toolName === 'move_meal') {
     const id = args.id
     const targetDate = args.target_date
     if (typeof id !== 'string') throw new Error('id is required')
     if (typeof targetDate !== 'string') throw new Error('target_date is required')
     const { data, error } = await supabase
-      .from('meal_plans')
-      .update({ date: targetDate })
-      .eq('id', id)
-      .eq('household_id', hid)
+      .rpc('reschedule_meal_plan', {
+        p_household_id: hid, p_meal_id: id, p_date: targetDate, p_copy: toolName === 'copy_meal',
+      })
       .select('id, title, description, date, household_id, created_at')
       .single()
     if (error) throw new Error(error.message)
@@ -1499,66 +1481,16 @@ Deno.serve(async (req: Request) => {
 
     const move = body.move === true
 
-    // Fetch the original meal + its ingredient links.
-    const { data: original, error: fetchErr } = await supabase
-      .from('meal_plans')
-      .select('id, household_id, title, description, meal_plan_ingredients(ingredient_id)')
-      .eq('id', resourceId)
-      .eq('household_id', hid)
-      .single()
-
-    if (fetchErr || !original) return err('Meal not found', 404)
-
-    // Create the copy.
-    const { data: copy, error: copyErr } = await supabase
-      .from('meal_plans')
-      .insert({
-        household_id: hid,
-        date: targetDate,
-        title: original.title,
-        description: original.description,
-        created_by: user.id,
+    const { data: meal, error } = await supabase
+      .rpc('reschedule_meal_plan', {
+        p_household_id: hid, p_meal_id: resourceId, p_date: targetDate, p_copy: !move,
       })
       .select('id, date, title, description, created_at')
       .single()
 
-    if (copyErr || !copy) return err(copyErr?.message ?? 'Copy failed', 500)
-
-    // Re-link ingredients.
-    const ingredientIds = (original.meal_plan_ingredients ?? []).map(
-      (mpi: { ingredient_id: string }) => mpi.ingredient_id
-    )
-    if (ingredientIds.length > 0) {
-      const { error: ingErr } = await supabase
-        .from('meal_plan_ingredients')
-        .insert(ingredientIds.map((id: string) => ({ meal_plan_id: copy.id, ingredient_id: id })))
-      if (ingErr) {
-        const { error: cleanupErr } = await supabase
-          .from('meal_plans')
-          .delete()
-          .eq('id', copy.id)
-          .eq('household_id', hid)
-        if (cleanupErr) {
-          return err(
-            `${ingErr.message}; failed to remove incomplete copy: ${cleanupErr.message}`,
-            500,
-          )
-        }
-        return err(ingErr.message, 500)
-      }
-    }
-
-    // If moving, delete the original.
-    if (move) {
-      const { error: delErr } = await supabase
-        .from('meal_plans')
-        .delete()
-        .eq('id', resourceId)
-        .eq('household_id', hid)
-      if (delErr) return err(delErr.message, 500)
-    }
-
-    return json({ meal: copy, moved: move }, 201)
+    if (error?.code === 'P0002') return err('Meal not found', 404)
+    if (error || !meal) return err(error?.message ?? 'Could not reschedule meal', 500)
+    return json({ meal, moved: move }, 201)
   }
 
   // DELETE /meals/:id

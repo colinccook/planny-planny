@@ -4,11 +4,13 @@ Reusable UI documentation for **!CopyMealTray**.
 
 ## Purpose and value
 
-This component packages a repeatable piece of the Planny Planny interface so users get a consistent, accessible interaction wherever the same state appears. Its value is the behaviour it makes easy to discover and operate, not merely its visual appearance.
+Copy creates a separate meal on the selected day with its ingredient links.
+Move reschedules the existing meal, preserving its links, reactions and
+outcome.
 
 ## Source and lookup
 
-- [Authoritative source: `CopyMealTray.tsx`](../src/components/calendar/CopyMealTray.tsx)
+- [Authoritative source: `CopyMealTray.tsx`](../../src/components/calendar/CopyMealTray.tsx)
 - [Search all `!CopyMealTray` references](https://github.com/colinccook/planny-planny/search?q=!CopyMealTray&type=code)
 - [Find tests that render or drive it](https://github.com/colinccook/planny-planny/search?q=!CopyMealTray+repo%3Acolinccook%2Fplanny-planny&type=code)
 - [Canonical !UiComponents index](../ui-components.md)

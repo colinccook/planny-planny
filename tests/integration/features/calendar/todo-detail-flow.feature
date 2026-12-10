@@ -1,5 +1,5 @@
 @Todos
-# #IntegrationTesting #Frontend !TodoDetailView !TodoList
+# #IntegrationTesting #ContinuousIntegration #Frontend !TodoDetailView !TodoList !EditRecordUnavailable
 Feature: Todo Detail Flow
   As a user I want to manage a todo (rename, reschedule, add a
   note, delete it) on a dedicated full-screen view that I open
@@ -12,3 +12,14 @@ Feature: Todo Detail Flow
   Scenario: Edit todo page requires authentication
     When I visit "/calendar/2026-04-06/todos/edit/some-id" without being logged in
     Then I should see the login form
+
+  @pr-smoke
+  Scenario: A stale todo edit link never offers to add a todo
+    Given I have signed into my planning household
+    When I open a todo edit link for a missing record
+    Then the todo editor reports that the record is unavailable
+
+  Scenario: A temporary error opening a todo can be retried without creating a duplicate
+    Given I have signed into my planning household
+    When the todo lookup fails while opening a real todo edit link
+    Then I can retry and update the original todo

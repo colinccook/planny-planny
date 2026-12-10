@@ -16,6 +16,8 @@ export type RealtimeEventListener = (
   event: RealtimeEventType,
 ) => void
 
+const REJOIN_BATCH_MS = 50
+
 /**
  * Manages Supabase Realtime subscriptions scoped to a single household.
  * When the user switches households, the old channels are torn down
@@ -32,6 +34,9 @@ export class HouseholdRealtimeManager {
   private queryClient: QueryClient
   private currentHouseholdId: string | null = null
   private listener: RealtimeEventListener | null = null
+  private generation = 0
+  private refreshTimer: ReturnType<typeof setTimeout> | undefined
+  private pendingRefresh = new Set<HouseholdTable>()
 
   constructor(client: SupabaseClient<Database>, queryClient: QueryClient) {
     this.client = client
@@ -60,76 +65,54 @@ export class HouseholdRealtimeManager {
   subscribe(householdId: string): void {
     this.unsubscribe()
     this.currentHouseholdId = householdId
+    const generation = this.generation
 
-    // Tables that have a direct household_id column — we can filter the
-    // realtime stream server-side so each tab only receives changes for
-    // households the user actually has open.
-    for (const table of HOUSEHOLD_FILTERED_TABLES) {
-      const channel = this.client
-        .channel(`${table}-${householdId}`)
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table,
-            filter: `household_id=eq.${householdId}`,
-          },
-          (payload: { eventType?: string }) => {
-            invalidateAfter(this.queryClient, table, householdId)
-            this.emit(table, payload?.eventType)
-          },
-        )
-        .subscribe()
-
+    const listen = (
+      name: string,
+      table: HouseholdTable,
+      event: '*' | 'UPDATE',
+      filter?: string,
+    ) => {
+      let joined = false
+      const channel = this.client.channel(`${name}-${householdId}`)
+      const receive = (payload?: { eventType?: string }) => {
+        if (generation !== this.generation) return
+        invalidateAfter(this.queryClient, table, householdId)
+        this.emit(table, payload?.eventType)
+      }
+      const binding = { schema: 'public', table, ...(filter ? { filter } : {}) }
+      if (event === '*') channel.on('postgres_changes', { ...binding, event }, receive)
+      else channel.on('postgres_changes', { ...binding, event }, receive)
+      channel.subscribe((status) => {
+        if (generation !== this.generation) return
+        if (status !== 'SUBSCRIBED') {
+          joined = false
+        } else if (!joined) {
+          joined = true
+          this.pendingRefresh.add(table)
+          if (this.refreshTimer !== undefined) return
+          this.refreshTimer = setTimeout(() => {
+            this.refreshTimer = undefined
+            invalidateAfter(this.queryClient, [...this.pendingRefresh], householdId)
+            this.pendingRefresh.clear()
+          }, REJOIN_BATCH_MS)
+        }
+      })
       this.channels.push(channel)
     }
 
-    // Households table — UPDATE only, filtered by primary key. Inserts
-    // and deletes are handled via the household_members channel above
-    // (you can't see a household you're not a member of anyway).
-    const householdChannel = this.client
-      .channel(`households-${householdId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: 'UPDATE',
-          schema: 'public',
-          table: 'households',
-          filter: `id=eq.${householdId}`,
-        },
-        (payload: { eventType?: string }) => {
-          invalidateAfter(this.queryClient, 'households', householdId)
-          this.emit('households', payload?.eventType)
-        },
-      )
-      .subscribe()
-
-    this.channels.push(householdChannel)
-
-    // meal_plan_ingredients has no household_id column — Realtime can't
-    // filter it server-side, so we subscribe to all changes. The
-    // invalidation graph still narrows the cache writes to this household.
-    const mpiChannel = this.client
-      .channel(`meal-plan-ingredients-${householdId}`)
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'meal_plan_ingredients',
-        },
-        (payload: { eventType?: string }) => {
-          invalidateAfter(this.queryClient, 'meal_plan_ingredients', householdId)
-          this.emit('meal_plan_ingredients', payload?.eventType)
-        },
-      )
-      .subscribe()
-
-    this.channels.push(mpiChannel)
+    for (const table of HOUSEHOLD_FILTERED_TABLES) {
+      listen(table, table, '*', `household_id=eq.${householdId}`)
+    }
+    listen('households', 'households', 'UPDATE', `id=eq.${householdId}`)
+    listen('meal-plan-ingredients', 'meal_plan_ingredients', '*')
   }
 
   unsubscribe(): void {
+    this.generation++
+    clearTimeout(this.refreshTimer)
+    this.refreshTimer = undefined
+    this.pendingRefresh.clear()
     for (const channel of this.channels) {
       this.client.removeChannel(channel)
     }
