@@ -22,14 +22,7 @@ export function usePublicStat(key: string) {
   return useQuery({
     queryKey: queryKeys.publicStat(key),
     queryFn: async (): Promise<number | null> => {
-      // The Database['public']['Functions'] type is intentionally
-      // empty — see the comment in src/types/database.ts. Cast the
-      // RPC name and result so this single call site doesn't force
-      // a wider Supabase type rewrite.
-      const { data, error } = await supabase.rpc(
-        'get_public_stat' as never,
-        { p_key: key } as never,
-      )
+      const { data, error } = await supabase.rpc('get_public_stat', { p_key: key })
       if (error) return null
       const num = Number(data)
       return Number.isFinite(num) ? num : null

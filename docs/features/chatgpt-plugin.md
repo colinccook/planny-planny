@@ -34,13 +34,15 @@ This capability helps a household plan, decide, or collaborate with less frictio
   household ingredients by `meal_count`, with `last_used`, up to three
   `example_meals`, and the `starred` / `warning` flags. Ingredients never
   used in the range appear with a count of zero.
-- `list_meals` now includes each meal's ingredient names and is paged:
-  pass `limit` (default 100, max 365) and follow `next_from` while
-  `has_more` is true. Pages end on a date boundary.
+- `list_meals` includes ingredient names and caps each page (`limit`
+  defaults to 100 and cannot exceed 365). When `has_more` is true, pass
+  `next_cursor` as `cursor` and keep the original date range. `next_from`
+  is only available when pagination can resume on a date boundary.
 - Every tool's text content contains the full JSON result, not just an item
   count, so clients that ignore `structuredContent` still see the data.
 
-See [dr-022](../drs/dr-022-mcp-data-volume.md) for the sizing rationale.
+See [dr-024](../drs/dr-024-mcp-meal-continuation.md) for continuation and
+history batching.
 
 See [Claude household tools and permissions](claude-integration.md#household-tools-and-permissions)
 for the shared tool contracts, role restrictions and explicit-URL override.

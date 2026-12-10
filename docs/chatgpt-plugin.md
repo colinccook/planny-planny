@@ -24,7 +24,7 @@ than relying only on screenshots or field names in this guide.
   so clients that only read text still see the data.
 - Compact history tools for AI reasoning — `get_meal_history` (one entry
   per dish) and `get_ingredient_stats` (one entry per ingredient) — plus a
-  paged, capped `list_meals` ([dr-022](drs/dr-022-mcp-data-volume.md)).
+  cursor-paged, capped `list_meals` ([dr-024](drs/dr-024-mcp-meal-continuation.md)).
 - Connected-app grant revocation in Settings.
 - Public plugin privacy, terms and support routes.
 - The legacy `/sse` MCP endpoint and REST/OpenAPI Custom GPT Action routes

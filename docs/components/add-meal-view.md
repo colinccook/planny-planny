@@ -4,11 +4,14 @@ Reusable UI documentation for **!AddMealView**.
 
 ## Purpose and value
 
-This component packages a repeatable piece of the Planny Planny interface so users get a consistent, accessible interaction wherever the same state appears. Its value is the behaviour it makes easy to discover and operate, not merely its visual appearance.
+The full-screen meal editor saves title, notes and ingredient selections as
+one database operation. If saving fails, users keep their selections and
+can retry. A missing edit target is handled by [!EditRecordUnavailable](edit-record-unavailable.md)
+before this editor is shown.
 
 ## Source and lookup
 
-- [Authoritative source: `AddMealView.tsx`](../src/components/calendar/AddMealView.tsx)
+- [Authoritative source: `AddMealView.tsx`](../../src/components/calendar/AddMealView.tsx)
 - [Search all `!AddMealView` references](https://github.com/colinccook/planny-planny/search?q=!AddMealView&type=code)
 - [Find tests that render or drive it](https://github.com/colinccook/planny-planny/search?q=!AddMealView+repo%3Acolinccook%2Fplanny-planny&type=code)
 - [Canonical !UiComponents index](../ui-components.md)
@@ -19,7 +22,7 @@ This component packages a repeatable piece of the Planny Planny interface so use
 - `import FullScreenView from '../ui/FullScreenView'`
 - `import Tray from '../ui/Tray'`
 - `import IngredientTag from '../ingredients/IngredientTag'`
-- `import {`
+- `import { useSaveMealPlan } from '../../hooks/useMealPlans'`
 - `import type { MealPlanWithIngredients } from '../../hooks/useMealPlans'`
 - `import {`
 - `import type { Database } from '../../types/database'`

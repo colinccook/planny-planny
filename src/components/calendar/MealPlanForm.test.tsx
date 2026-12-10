@@ -4,22 +4,12 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 
-const mockCreateMutateAsync = vi.fn()
-const mockUpdateMutateAsync = vi.fn()
-const mockSetIngredientsMutateAsync = vi.fn()
+const mockSaveMutateAsync = vi.fn()
 const mockCreateIngredientMutateAsync = vi.fn()
 
 vi.mock('../../hooks/useMealPlans', () => ({
-  useCreateMealPlan: () => ({
-    mutateAsync: mockCreateMutateAsync,
-    isPending: false,
-  }),
-  useUpdateMealPlan: () => ({
-    mutateAsync: mockUpdateMutateAsync,
-    isPending: false,
-  }),
-  useSetMealIngredients: () => ({
-    mutateAsync: mockSetIngredientsMutateAsync,
+  useSaveMealPlan: () => ({
+    mutateAsync: mockSaveMutateAsync,
     isPending: false,
   }),
 }))
@@ -53,9 +43,7 @@ function createWrapper() {
 describe('MealPlanForm', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mockCreateMutateAsync.mockResolvedValue({ id: 'new-meal-1' })
-    mockUpdateMutateAsync.mockResolvedValue({})
-    mockSetIngredientsMutateAsync.mockResolvedValue({})
+    mockSaveMutateAsync.mockResolvedValue(undefined)
     mockCreateIngredientMutateAsync.mockResolvedValue({
       id: 'new-ing-1',
       household_id: 'h1',
@@ -134,17 +122,18 @@ describe('MealPlanForm', () => {
     fireEvent.click(screen.getByText('Add meal'))
 
     await waitFor(() => {
-      expect(mockCreateMutateAsync).toHaveBeenCalledWith({
-        household_id: 'h1',
+      expect(mockSaveMutateAsync).toHaveBeenCalledWith({
+        householdId: 'h1',
         date: '2024-06-15',
         title: 'Pasta',
         description: null,
+        ingredientIds: [],
       })
     })
     expect(onClose).toHaveBeenCalled()
   })
 
-  it('calls updateMealPlan and setMealIngredients on submit for existing meal', async () => {
+  it('saves the changed meal and its selected ingredients together', async () => {
     const onClose = vi.fn()
     const existingMeal = {
       id: 'meal-1',
@@ -180,21 +169,31 @@ describe('MealPlanForm', () => {
     fireEvent.click(screen.getByText('Update'))
 
     await waitFor(() => {
-      expect(mockUpdateMutateAsync).toHaveBeenCalledWith({
+      expect(mockSaveMutateAsync).toHaveBeenCalledWith({
         id: 'meal-1',
         householdId: 'h1',
+        date: '2024-06-15',
         title: 'Updated Salmon',
         description: null,
-      })
-    })
-    await waitFor(() => {
-      expect(mockSetIngredientsMutateAsync).toHaveBeenCalledWith({
-        mealPlanId: 'meal-1',
-        householdId: 'h1',
         ingredientIds: ['ing-1'],
       })
     })
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it('keeps entered values available to retry a rejected save', async () => {
+    mockSaveMutateAsync.mockRejectedValueOnce(new Error('Meal unavailable'))
+    const onClose = vi.fn()
+    render(createElement(MealPlanForm, { householdId: 'h1', date: '2024-06-15', onClose }), {
+      wrapper: createWrapper(),
+    })
+    const title = screen.getByPlaceholderText("What's for dinner?") as HTMLInputElement
+    fireEvent.change(title, { target: { value: 'Pasta' } })
+    fireEvent.click(screen.getByText('Add meal'))
+
+    expect(await screen.findByRole('alert')).toHaveProperty('textContent', 'Could not save the meal. Please try again.')
+    expect(title.value).toBe('Pasta')
+    expect(onClose).not.toHaveBeenCalled()
   })
 
   it('calls onClose when Cancel is clicked', () => {

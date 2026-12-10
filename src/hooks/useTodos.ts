@@ -48,6 +48,23 @@ export function useTodos(
   })
 }
 
+export function useTodo(householdId: string | undefined, id: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.todoItem(householdId, id),
+    queryFn: householdId && id ? async () => {
+      const { data, error } = await supabase
+        .from('todo_items')
+        .select('*')
+        .eq('household_id', householdId)
+        .eq('id', id)
+        .maybeSingle()
+      if (error) throw error
+      return data
+    } : undefined,
+    enabled: !!householdId && !!id,
+  })
+}
+
 export function useCreateTodo() {
   const queryClient = useQueryClient()
 

@@ -21,6 +21,8 @@ manage your household meal plan by chatting with Claude.
   summarise a year of planning as one entry per dish or ingredient, so
   Claude can reason about rotation and variety without reading every day
   (see [@ChatGPTPlugin → History and inspiration tools](chatgpt-plugin.md#history-and-inspiration-tools)).
+  Raw meal listings can continue within a busy day; follow `next_cursor`
+  with the same date range rather than increasing the page size.
 
 ## How to connect
 

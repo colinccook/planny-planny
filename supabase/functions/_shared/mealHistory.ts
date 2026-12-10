@@ -40,27 +40,56 @@ export interface IngredientStat {
 
 export const EXAMPLE_MEAL_LIMIT = 3
 
-export interface MealPage<T extends { date: string }> {
+interface MealPosition {
+  date: string
+  created_at: string
+  id: string
+}
+
+export const mealCursorPattern =
+  /^\d{4}-\d{2}-\d{2}\|\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})\|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i
+
+export function parseMealCursor(cursor: string): MealPosition {
+  if (!mealCursorPattern.test(cursor)) throw new Error('Invalid meal continuation cursor')
+  const [date, created_at, id] = cursor.split('|')
+  return { date, created_at, id }
+}
+
+export interface MealPage<T extends MealPosition> {
   page: T[]
   has_more: boolean
   next_from: string | null
+  next_cursor: string | null
 }
 
-/**
- * Cut a page out of `rows`, which must hold up to `limit + 1` meals in date
- * order. Pages end on a date boundary so the next page can start at
- * `next_from` without repeating or skipping meals planned on the same day.
- * A single day with more meals than `limit` is returned whole instead.
- */
-export function pageMealsByDate<T extends { date: string }>(rows: T[], limit: number): MealPage<T> {
-  if (rows.length <= limit) return { page: rows, has_more: false, next_from: null }
+export function pageMealsByDate<T extends MealPosition>(rows: T[], limit: number): MealPage<T> {
+  if (rows.length <= limit) {
+    return { page: rows, has_more: false, next_from: null, next_cursor: null }
+  }
   const boundaryDate = rows[limit].date
   const page = rows.slice(0, limit)
   const beforeBoundary = page.filter((row) => row.date < boundaryDate)
+  // Keep the date-only continuation when it can advance without skipping rows.
+  const result = beforeBoundary.length > 0 ? beforeBoundary : page
+  const last = result[result.length - 1]
   return {
-    page: beforeBoundary.length > 0 ? beforeBoundary : page,
+    page: result,
     has_more: true,
-    next_from: boundaryDate,
+    next_from: last.date < boundaryDate ? boundaryDate : null,
+    next_cursor: `${last.date}|${last.created_at}|${last.id}`,
+  }
+}
+
+export async function collectHistoryRows<T extends { id: string }>(
+  readBatch: (after: string | undefined, limit: number) => Promise<T[]>,
+): Promise<T[]> {
+  const results: T[] = []
+  let after: string | undefined
+  while (true) {
+    const batch = await readBatch(after, 500)
+    if (batch.length === 0) return results
+    results.push(...batch)
+    after = batch[batch.length - 1].id
   }
 }
 

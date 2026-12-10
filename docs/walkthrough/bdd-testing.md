@@ -48,7 +48,7 @@ HTML in here?"_ — this is the document for you.
 | What runs the tests? | `npx playwright test` (via `npm run test:e2e`, `test:integration`, or `test:component`), with feature files compiled to Playwright tests by `bddgen`. |
 | What browser? | Chromium, in mobile emulation (390×844, touch enabled). One viewport, both projects. We are mobile-first. |
 | Where does the **app** run? | For integration tests: the real Vite dev server (`npm run dev`) on `http://localhost:5173`, started automatically by Playwright's `webServer`. The actual React 19 + TypeScript bundle is loaded into the browser. Component tests don't load the app at all — they `page.setContent(HTML)` directly. |
-| Where does the **backend** run? | A real local **Supabase container stack** (Postgres + Auth + Realtime + Storage + Kong), started by the Supabase CLI (`supabase start`) before the integration suite runs. CI applies the full `supabase/migrations/` history with `supabase db reset`. The component suite never talks to it. |
+| Where does the **backend** run? | A real local **Supabase container stack** (Postgres + Auth + Realtime + Storage + Kong), started by the Supabase CLI (`supabase start`) before the integration suite runs. A fresh stack applies the full migration history on startup. The component suite never talks to it. |
 | So is it real e2e? | The **integration** suite is, for the journeys it covers (auth, calendar, household, invites, ingredients, permissions). The **component** suite is deliberately not — see [Component tests](#component-tests-tests-component) below for what it tests, why, and the limitations you take on. |
 
 ---
@@ -104,6 +104,9 @@ HTML in here?"_ — this is the document for you.
 - `viewport: 390×844`, `isMobile: true`, `hasTouch: true` — the suite is
   mobile-first by default. If a step depends on hover or pointer behaviour,
   it explicitly uses `page.mouse` (touch is the default).
+- The integration project blocks service workers so Playwright can inject
+  failures for specific requests. Requests not intercepted go to the
+  local Supabase stack.
 - `retries: 1` in CI, `0` locally. `screenshot: 'only-on-failure'` and
   `trace: 'on-first-retry'` give you a video-quality post-mortem when CI
   goes red.
@@ -125,8 +128,9 @@ so a broken harness fails fast without paying the Supabase boot cost:
 - **`lint`** runs alongside both. `migrate` gates on all three plus
   Lighthouse before deploying.
 
-Pull requests additionally get the fast Vitest unit suite via
-[`.github/workflows/pr-tests.yml`](../../.github/workflows/pr-tests.yml).
+Pull requests run Vitest, lint, type-checking, and `@pr-smoke` integration
+scenarios via [`.github/workflows/pr-tests.yml`](../../.github/workflows/pr-tests.yml).
+This workflow only uses a local Supabase stack and never deploys.
 
 You can reproduce CI locally:
 
@@ -134,6 +138,7 @@ You can reproduce CI locally:
 npm run test:component                      # no Supabase needed
 npx supabase start && npx supabase db reset # once, when migrations change
 npm run test:integration                    # full integration suite
+npm run test:integration -- --grep @pr-smoke  # the pull-request smoke subset
 npm run test:e2e                            # both, end to end
 ```
 

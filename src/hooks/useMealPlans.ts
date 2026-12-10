@@ -2,24 +2,20 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
 import type { Database } from '../types/database'
 import { invalidateAfter, queryKeys } from '../lib/queryKeys'
+import {
+  fetchMealPlans,
+  fetchMealPlan,
+  rescheduleMealPlan,
+  saveMealPlan,
+  type MealPlanWithIngredients,
+} from '../lib/mealPlans'
 
-type MealPlan = Database['public']['Tables']['meal_plans']['Row']
-type MealPlanInsert = Database['public']['Tables']['meal_plans']['Insert']
-type MealPlanUpdate = Database['public']['Tables']['meal_plans']['Update']
-type MealPlanIngredient = Database['public']['Tables']['meal_plan_ingredients']['Row']
-type Ingredient = Database['public']['Tables']['ingredients']['Row']
 type DayContext = Database['public']['Tables']['day_contexts']['Row']
 type DayContextInsert = Database['public']['Tables']['day_contexts']['Insert']
 type DayContextUpdate = Database['public']['Tables']['day_contexts']['Update']
 type DayPlaceholder = Database['public']['Tables']['day_placeholders']['Row']
 
-export type MealPlanIngredientWithDetails = MealPlanIngredient & {
-  ingredients: Ingredient
-}
-
-export type MealPlanWithIngredients = MealPlan & {
-  meal_plan_ingredients: MealPlanIngredientWithDetails[]
-}
+export type { MealPlanWithIngredients } from '../lib/mealPlans'
 
 // ── Meal Plans ──────────────────────────────────────────────
 
@@ -30,64 +26,26 @@ export function useMealPlans(
 ) {
   return useQuery({
     queryKey: queryKeys.mealPlans(householdId, startDate, endDate),
-    queryFn: async () => {
-      if (!householdId) return []
-      const { data, error } = await supabase
-        .from('meal_plans')
-        .select('*, meal_plan_ingredients(*, ingredients(*))')
-        .eq('household_id', householdId)
-        .gte('date', startDate)
-        .lte('date', endDate)
-        .order('created_at', { ascending: true })
-
-      if (error) throw error
-      return (data ?? []) as MealPlanWithIngredients[]
-    },
+    queryFn: householdId ? () => fetchMealPlans(householdId, startDate, endDate) : undefined,
     enabled: !!householdId,
   })
 }
 
-export function useCreateMealPlan() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: async (plan: MealPlanInsert) => {
-      const { data, error } = await supabase
-        .from('meal_plans')
-        .insert(plan)
-        .select('*, meal_plan_ingredients(*, ingredients(*))')
-        .single()
-
-      if (error) throw error
-      return data as MealPlanWithIngredients
-    },
-    onSuccess: (_data, variables) => {
-      invalidateAfter(queryClient, 'meal_plans', variables.household_id)
-    },
+export function useMealPlan(householdId: string | undefined, id: string | undefined) {
+  return useQuery({
+    queryKey: queryKeys.mealPlan(householdId, id),
+    queryFn: householdId && id ? () => fetchMealPlan(householdId, id) : undefined,
+    enabled: !!householdId && !!id,
   })
 }
 
-export function useUpdateMealPlan() {
+export function useSaveMealPlan() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async ({
-      id,
-      householdId,
-      ...updates
-    }: MealPlanUpdate & { id: string; householdId: string }) => {
-      const { data, error } = await supabase
-        .from('meal_plans')
-        .update(updates)
-        .eq('id', id)
-        .select('*, meal_plan_ingredients(*, ingredients(*))')
-        .single()
-
-      if (error) throw error
-      return { data: data as MealPlanWithIngredients, householdId }
-    },
-    onSuccess: ({ householdId }) => {
-      invalidateAfter(queryClient, 'meal_plans', householdId)
+    mutationFn: saveMealPlan,
+    onSuccess: (_data, { householdId }) => {
+      invalidateAfter(queryClient, ['meal_plans', 'meal_plan_ingredients'], householdId)
     },
   })
 }
@@ -126,96 +84,14 @@ export function useCopyMealPlan() {
       targetDate: string
       move: boolean
     }) => {
-      // Create the copy
-      const { data: newMeal, error: createError } = await supabase
-        .from('meal_plans')
-        .insert({
-          household_id: meal.household_id,
-          date: targetDate,
-          title: meal.title,
-          description: meal.description,
-        })
-        .select()
-        .single()
-
-      if (createError) throw createError
-
-      // Copy ingredient links
-      const ingredientIds = meal.meal_plan_ingredients.map(
-        (mpi) => mpi.ingredient_id,
+      await rescheduleMealPlan({ householdId: meal.household_id, id: meal.id, targetDate, move })
+    },
+    onSuccess: (_data, { meal, move }) => {
+      invalidateAfter(
+        queryClient,
+        move ? 'meal_plans' : ['meal_plans', 'meal_plan_ingredients'],
+        meal.household_id,
       )
-      if (ingredientIds.length > 0) {
-        const rows = ingredientIds.map((id) => ({
-          meal_plan_id: newMeal.id,
-          ingredient_id: id,
-        }))
-        const { error: ingError } = await supabase
-          .from('meal_plan_ingredients')
-          .insert(rows)
-        if (ingError) throw ingError
-      }
-
-      // If move, delete the original
-      if (move) {
-        const { error: deleteError } = await supabase
-          .from('meal_plans')
-          .delete()
-          .eq('id', meal.id)
-        if (deleteError) throw deleteError
-      }
-
-      return { householdId: meal.household_id }
-    },
-    onSuccess: ({ householdId }) => {
-      // Touches both meal_plans and meal_plan_ingredients — go through both
-      // edges of the dependency graph so derived queries (plan-streak,
-      // ingredient-usage-stats) are refreshed exactly once.
-      invalidateAfter(queryClient, 'meal_plans', householdId)
-      invalidateAfter(queryClient, 'meal_plan_ingredients', householdId)
-    },
-  })
-}
-
-// ── Meal Plan Ingredients ────────────────────────────────────
-
-export function useSetMealIngredients() {
-  const queryClient = useQueryClient()
-
-  return useMutation({
-    mutationFn: async ({
-      mealPlanId,
-      householdId,
-      ingredientIds,
-    }: {
-      mealPlanId: string
-      householdId: string
-      ingredientIds: string[]
-    }) => {
-      // Remove existing ingredient links
-      const { error: deleteError } = await supabase
-        .from('meal_plan_ingredients')
-        .delete()
-        .eq('meal_plan_id', mealPlanId)
-
-      if (deleteError) throw deleteError
-
-      // Insert new ingredient links
-      if (ingredientIds.length > 0) {
-        const rows = ingredientIds.map((id) => ({
-          meal_plan_id: mealPlanId,
-          ingredient_id: id,
-        }))
-        const { error: insertError } = await supabase
-          .from('meal_plan_ingredients')
-          .insert(rows)
-
-        if (insertError) throw insertError
-      }
-
-      return { householdId }
-    },
-    onSuccess: ({ householdId }) => {
-      invalidateAfter(queryClient, 'meal_plan_ingredients', householdId)
     },
   })
 }

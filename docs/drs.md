@@ -25,7 +25,7 @@ as `#ContinuousIntegration` to find the decision and the tests it governs.
 | #AgenticSkills | [dr-010](drs/dr-010-agentic-skills.md) | Agent instructions stay short and index-shaped, linking to walkthroughs and this DR table instead of duplicating them. |
 | #RecommendedMcps | [dr-011](drs/dr-011-recommended-mcps.md) | Always use the context7 MCP server for the latest library documentation before writing code against an API. |
 | #HostingPlatform | [dr-012](drs/dr-012-hosting-platform.md) | GitHub for everything — repo, Pages for the static frontend, Actions for CI/CD — because it's free and already where the code lives. |
-| #ContinuousIntegration | [dr-013](drs/dr-013-continuous-integration.md) | GitHub Actions gates `main`: unit tests on every PR; lint, component + integration BDD and Lighthouse on every push — a red pipeline blocks deploy. |
+| #ContinuousIntegration | [dr-023](drs/dr-023-premerge-smoke-checks.md) | PRs run Vitest, lint, type-checking and focused Supabase integration smoke; the full `main` pipeline still gates deployment. |
 | #ContinuousDelivery | [dr-014](drs/dr-014-continuous-delivery.md) | Every green push to `main` auto-deploys: Supabase migrations and Edge Functions first, then the static frontend to GitHub Pages. |
 | #ReadmeAndAgentInstructions | [dr-016](drs/dr-016-readme-as-showcase.md) | The README is a showcase for friends, colleagues and employers — leading with the vibe-coded story, realtime collaboration and the CI safety net — on top of dr-015's four doc layers; every user-facing change keeps it current. |
 | #ChatGptPlugin | [dr-017](drs/dr-017-chatgpt-plugin.md) | Publish a remote MCP-only plugin first: official streamable HTTP on a Supabase Edge Function, Supabase Auth OAuth 2.1, RLS plus role checks, and a controlled production domain; defer custom ChatGPT UI and bundled skills. |
@@ -33,7 +33,7 @@ as `#ContinuousIntegration` to find the decision and the tests it governs.
 | #FeatureTags | [dr-019](drs/dr-019-feature-tags.md) | Every Gherkin feature file carries one PascalCase `@FeatureName` tag (e.g. `@ChatGPTPlugin`, `@ClaudeIntegration`) — file names unchanged — so a GitHub search finds every test for a feature, and the README can link `@FeatureName` to a `docs/features/` page. |
 | #DocumentationTaxonomy | [dr-020](drs/dr-020-documentation-taxonomy.md) | Product features, decision themes, and UI components use indexed `@Feature`, `#DecisionRecord`, and `!UiComponent` markers in documentation and tests, making related evidence discoverable by repository search. |
 | #CustomDomain | [dr-021](drs/dr-021-custom-domain.md) | Production is served from `https://www.plannyplanny.uk` via GitHub Pages' custom-domain support (`public/CNAME`, `BASE_PATH=/`); Supabase Auth Site/Redirect URLs point at it; the MCP endpoint stays on Supabase unless a `mcp.plannyplanny.uk` proxy is needed for plugin submission. |
-| #McpDataVolume | [dr-022](drs/dr-022-mcp-data-volume.md) | MCP tool text content carries the serialised JSON result; history and inspiration questions are served by server-side aggregation (`get_meal_history`, `get_ingredient_stats`, one entry per dish/ingredient) and raw `list_meals` is paged and capped (default 100, max 365) so a year of data never floods the model's context. |
+| #McpDataVolume | [dr-024](drs/dr-024-mcp-meal-continuation.md) | MCP history reads in batches and returns compact summaries. Raw meal pages are capped (default 100, max 365) and use a cursor that can resume within a day. |
 
 ## Rules
 

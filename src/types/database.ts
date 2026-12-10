@@ -1,5 +1,5 @@
-// Auto-generated types will go here via `supabase gen types typescript`
-// For now, define the schema manually to unblock development.
+// Schema shapes from `supabase gen types typescript`, with application unions
+// for text columns constrained by checks and nullable RPC arguments.
 
 export type Json =
   | string
@@ -259,7 +259,22 @@ export interface Database {
           meal_plan_id?: string
           ingredient_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: 'meal_plan_ingredients_ingredient_id_fkey'
+            columns: ['ingredient_id']
+            isOneToOne: false
+            referencedRelation: 'ingredients'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'meal_plan_ingredients_meal_plan_id_fkey'
+            columns: ['meal_plan_id']
+            isOneToOne: false
+            referencedRelation: 'meal_plans'
+            referencedColumns: ['id']
+          },
+        ]
       }
       meal_ideas: {
         Row: {
@@ -434,15 +449,27 @@ export interface Database {
       }
     }
     Views: Record<string, never>
-    // Note: must remain `Record<string, never>` (rather than a populated
-    // object) because Supabase's relationship inference for nested
-    // `select(...)` queries (e.g. `meal_plans → meal_plan_ingredients`)
-    // breaks when this type is narrowed to specific function signatures.
-    // Hand-rolled RPCs (e.g. `get_public_stat`) cast the function name
-    // and arguments to `never` at the call site to bypass this.
-    // If we ever switch to typed RPCs we'll need generated types from
-    // `supabase gen types`.
-    Functions: Record<string, never>
+    Functions: {
+      delete_current_user: { Args: Record<PropertyKey, never>; Returns: undefined }
+      get_public_stat: { Args: { p_key: string }; Returns: number }
+      save_meal_plan: {
+        Args: {
+          p_household_id: string
+          p_date: string
+          p_title: string
+          p_description: string | null
+          p_ingredient_ids: string[]
+          p_meal_id?: string
+        }
+        Returns: Database['public']['Tables']['meal_plans']['Row']
+        SetofOptions: { from: '*'; to: 'meal_plans'; isOneToOne: true; isSetofReturn: false }
+      }
+      reschedule_meal_plan: {
+        Args: { p_household_id: string; p_meal_id: string; p_date: string; p_copy: boolean }
+        Returns: Database['public']['Tables']['meal_plans']['Row']
+        SetofOptions: { from: '*'; to: 'meal_plans'; isOneToOne: true; isSetofReturn: false }
+      }
+    }
     Enums: Record<string, never>
   }
 }

@@ -32,6 +32,7 @@ coverage.
 | [!DayIdeasSection](components/day-ideas-section.md) | [`DayIdeasSection.tsx`](../src/components/calendar/DayIdeasSection.tsx) |
 | [!DayMealsSection](components/day-meals-section.md) | [`DayMealsSection.tsx`](../src/components/calendar/DayMealsSection.tsx) |
 | [!DayRow](components/day-row.md) | [`DayRow.tsx`](../src/components/calendar/DayRow.tsx) |
+| [!EditRecordUnavailable](components/edit-record-unavailable.md) | [`EditRecordUnavailable.tsx`](../src/components/calendar/EditRecordUnavailable.tsx) |
 | [!MealCard](components/meal-card.md) | [`MealCard.tsx`](../src/components/calendar/MealCard.tsx) |
 | [!MealPlanForm](components/meal-plan-form.md) | [`MealPlanForm.tsx`](../src/components/calendar/MealPlanForm.tsx) |
 | [!MealPromptGenerator](components/meal-prompt-generator.md) | [`MealPromptGenerator.tsx`](../src/components/calendar/MealPromptGenerator.tsx) |

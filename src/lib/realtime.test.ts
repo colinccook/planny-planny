@@ -1,7 +1,7 @@
 // @Households #UnitTesting #Backend
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { HouseholdRealtimeManager } from './realtime'
-import type { SupabaseClient, RealtimeChannel } from '@supabase/supabase-js'
+import { REALTIME_SUBSCRIBE_STATES, type SupabaseClient, type RealtimeChannel } from '@supabase/supabase-js'
 import type { QueryClient } from '@tanstack/react-query'
 import type { Database } from '../types/database'
 
@@ -51,6 +51,43 @@ describe('HouseholdRealtimeManager', () => {
 
   it('starts with no household', () => {
     expect(manager.householdId).toBeNull()
+  })
+
+  it('refreshes missed data once after overlapping subscriptions reconnect, without playing a sound', async () => {
+    const listener = vi.fn()
+    manager.setEventListener(listener)
+    manager.subscribe('hh-1')
+    const report = (index: number, status: REALTIME_SUBSCRIBE_STATES) => {
+      vi.mocked(mockSupabase.channels[index].subscribe).mock.calls[0][0]?.(status)
+    }
+    report(0, REALTIME_SUBSCRIBE_STATES.SUBSCRIBED)
+    await vi.waitFor(() => expect(mockQueryClient.invalidateQueries).toHaveBeenCalled())
+    vi.mocked(mockQueryClient.invalidateQueries).mockClear()
+
+    report(0, REALTIME_SUBSCRIBE_STATES.CHANNEL_ERROR)
+    report(0, REALTIME_SUBSCRIBE_STATES.SUBSCRIBED)
+    report(0, REALTIME_SUBSCRIBE_STATES.SUBSCRIBED)
+    report(10, REALTIME_SUBSCRIBE_STATES.SUBSCRIBED)
+    await vi.waitFor(() => expect(mockQueryClient.invalidateQueries).toHaveBeenCalled())
+    const mealRefreshes = vi.mocked(mockQueryClient.invalidateQueries).mock.calls
+      .filter(([filter]) => filter?.queryKey?.[0] === 'meal-plans')
+    expect(mealRefreshes).toHaveLength(1)
+    expect(listener).not.toHaveBeenCalled()
+  })
+
+  it('ignores a pending join from the previous household', async () => {
+    manager.subscribe('hh-1')
+    const previousJoin = vi.mocked(mockSupabase.channels[0].subscribe).mock.calls[0][0]
+    previousJoin?.(REALTIME_SUBSCRIBE_STATES.SUBSCRIBED)
+    manager.subscribe('hh-2')
+    previousJoin?.(REALTIME_SUBSCRIBE_STATES.SUBSCRIBED)
+    const currentJoin = vi.mocked(mockSupabase.channels[11].subscribe).mock.calls[0][0]
+    currentJoin?.(REALTIME_SUBSCRIBE_STATES.SUBSCRIBED)
+
+    await vi.waitFor(() => expect(mockQueryClient.invalidateQueries)
+      .toHaveBeenCalledWith({ queryKey: ['meal-plans', 'hh-2'] }))
+    expect(mockQueryClient.invalidateQueries)
+      .not.toHaveBeenCalledWith({ queryKey: ['meal-plans', 'hh-1'] })
   })
 
   describe('subscribe', () => {

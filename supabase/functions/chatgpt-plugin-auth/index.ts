@@ -27,7 +27,7 @@
 //   { "grant_type": "refresh_token", "refresh_token": "..." }
 // Response: { "access_token": "...", "refresh_token": "...", "expires_in": 3600 }
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
+import { createClient } from 'npm:@supabase/supabase-js@2.117.2'
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',

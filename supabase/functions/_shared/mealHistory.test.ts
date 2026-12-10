@@ -2,8 +2,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   daysBetween,
+  collectHistoryRows,
   groupMealsByDish,
   pageMealsByDate,
+  parseMealCursor,
   summariseIngredients,
   type HistoryIngredient,
   type HistoryMealRow,
@@ -129,43 +131,61 @@ describe('days between dates', () => {
 })
 
 describe('paging meals on date boundaries', () => {
-  const row = (id: string, date: string) => ({ id, date })
+  const row = (number: number, date: string) => ({
+    id: `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`,
+    date,
+    created_at: '2026-01-01T10:00:00.123456+00:00',
+  })
 
   it('returns everything with no next page when the rows fit', () => {
-    expect(pageMealsByDate([row('a', '2026-01-01'), row('b', '2026-01-02')], 2)).toEqual({
-      page: [row('a', '2026-01-01'), row('b', '2026-01-02')],
+    const rows = [row(1, '2026-01-01'), row(2, '2026-01-02')]
+    expect(pageMealsByDate(rows, 2)).toEqual({
+      page: rows,
       has_more: false,
       next_from: null,
+      next_cursor: null,
     })
   })
 
   it('ends the page before a day that would be split across pages', () => {
-    const rows = [row('a', '2026-01-01'), row('b', '2026-01-02'), row('c', '2026-01-02')]
-
-    expect(pageMealsByDate(rows, 2)).toEqual({
-      page: [row('a', '2026-01-01')],
+    const rows = [row(1, '2026-01-01'), row(2, '2026-01-02'), row(3, '2026-01-02')]
+    expect(pageMealsByDate(rows, 2)).toMatchObject({
+      page: [rows[0]],
       has_more: true,
       next_from: '2026-01-02',
     })
   })
 
   it('points the next page at the first unreturned day', () => {
-    const rows = [row('a', '2026-01-01'), row('b', '2026-01-02'), row('c', '2026-01-03')]
+    const rows = [row(1, '2026-01-01'), row(2, '2026-01-02'), row(3, '2026-01-03')]
 
-    expect(pageMealsByDate(rows, 2)).toEqual({
-      page: [row('a', '2026-01-01'), row('b', '2026-01-02')],
+    expect(pageMealsByDate(rows, 2)).toMatchObject({
+      page: rows.slice(0, 2),
       has_more: true,
       next_from: '2026-01-03',
     })
   })
 
-  it('returns a single busy day whole rather than looping forever', () => {
-    const rows = [row('a', '2026-01-01'), row('b', '2026-01-01'), row('c', '2026-01-01')]
-
-    expect(pageMealsByDate(rows, 2)).toEqual({
-      page: [row('a', '2026-01-01'), row('b', '2026-01-01')],
+  it('resumes inside a busy day even when creation timestamps tie', () => {
+    const rows = [row(1, '2026-01-01'), row(2, '2026-01-01'), row(3, '2026-01-01')]
+    const first = pageMealsByDate(rows, 2)
+    expect(first).toMatchObject({
+      page: rows.slice(0, 2),
       has_more: true,
-      next_from: '2026-01-01',
+      next_from: null,
+    })
+    expect(parseMealCursor(first.next_cursor ?? '')).toEqual(rows[1])
+    expect(pageMealsByDate(rows.filter(({ id }) => id > rows[1].id), 2)).toMatchObject({
+      page: [rows[2]],
+      has_more: false,
     })
   })
+})
+
+it('includes history beyond the API row cap', async () => {
+  const rows = Array.from({ length: 1_003 }, (_, i) => ({ id: String(i).padStart(4, '0') }))
+  const result = await collectHistoryRows(async (after, limit) =>
+    rows.filter(({ id }) => after === undefined || id > after).slice(0, limit),
+  )
+  expect(result).toEqual(rows)
 })

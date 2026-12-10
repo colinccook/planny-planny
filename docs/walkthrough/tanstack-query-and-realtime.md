@@ -120,6 +120,10 @@ When the active household changes, the manager:
 3. **Wires** each channel's `postgres_changes` event to
    `invalidateAfter(qc, table, householdId)`.
 
+After a channel first joins or rejoins, the manager also invalidates the
+active household's affected queries to catch changes missed while offline.
+Joins close together share one invalidation pass and do not play event sounds.
+
 A few tables are special:
 
 - `households` — filtered by primary key, `UPDATE` only.
@@ -165,7 +169,7 @@ the snapshot already contains the optimistic value and the rollback is a
 no-op — an easy mistake, which is why both the reactions and todos tests
 have a "rolls back if the server rejects" case.
 
-Heavier mutations (`useCopyMealPlan`, `useSetMealIngredients`, meal
+Heavier mutations (`useCopyMealPlan`, `useSaveMealPlan`, meal
 create/update/delete) remain non-optimistic — the user already expects a
 brief save spinner for those.
 

@@ -18,8 +18,8 @@ import {
  *
  * The manager is created on mount and destroyed on unmount. Each time
  * `householdId` changes we re-subscribe (the manager itself tears down
- * the old channels first). Subscribing to the same household twice is a
- * no-op — see `HouseholdRealtimeManager.subscribe`.
+ * the old channels first). This hook skips a subscription when the
+ * manager is already serving that household.
  *
  * An optional `onEvent` listener is forwarded to the manager and used
  * by the sound layer to play subtle pings in time with incoming changes.

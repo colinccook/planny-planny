@@ -1,6 +1,7 @@
 # 🌍 Deployment
 
-Merging to `main` automatically pushes database migrations to the hosted
+Pull request checks use local Supabase and never deploy. Merging to `main`
+automatically pushes database migrations to the hosted
 Supabase project, deploys the Edge Functions, and publishes the frontend
 to GitHub Pages — after lint, unit, BDD and Lighthouse checks pass.
 Decision record: [drs/dr-014-continuous-delivery.md](drs/dr-014-continuous-delivery.md).
