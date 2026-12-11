@@ -4,13 +4,11 @@ import { useMemberships, type MembershipView } from './useMemberships'
 import { useHouseholdRealtime } from './useHouseholdRealtime'
 import { useUserPreferences } from './useUserPreferences'
 import { useSounds } from './useSounds'
-import type { Database } from '../types/database'
-import type { Role } from '../lib/permissions'
+import type { Household } from '../lib/portions'
+import { canManagePlanning, type Role } from '../lib/permissions'
 import type { HouseholdTable } from '../lib/queryKeys'
 import type { RealtimeEventType } from '../lib/realtime'
 import { pickInitialHousehold, lastHouseholdStorageKey } from '../lib/householdSelection'
-
-type Household = Database['public']['Tables']['households']['Row']
 
 interface HouseholdContextType {
   households: Household[]
@@ -140,7 +138,8 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
           table === 'todo_items' ||
           table === 'meal_plans' ||
           table === 'meal_ideas' ||
-          table === 'meal_outcomes'
+          table === 'meal_outcomes' ||
+          table === 'planning_signals'
         ) {
           return play('update')
         }
@@ -151,7 +150,7 @@ export function HouseholdProvider({ children }: { children: ReactNode }) {
     },
     [play],
   )
-  useHouseholdRealtime(currentHousehold?.id ?? null, onRealtimeEvent)
+  useHouseholdRealtime(currentHousehold?.id ?? null, onRealtimeEvent, canManagePlanning(currentRole))
 
   const switchHousehold = (householdId: string) => {
     if (user && typeof window !== 'undefined') {

@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
-import type { Database } from '../types/database'
+import type { LegacyInsert } from '../types/database'
+import { documentSelect } from '../lib/documentContent'
 import { groupTodosByDay, type TodoItem } from '../lib/todos'
 import { invalidateAfter, queryKeys } from '../lib/queryKeys'
 import { playSoundIfEnabled } from '../lib/sounds'
@@ -9,7 +10,7 @@ import { playSoundIfEnabled } from '../lib/sounds'
 export type { TodoItem } from '../lib/todos'
 export { groupTodosByDay, todoBelongsOnDay } from '../lib/todos'
 
-type TodoItemInsert = Database['public']['Tables']['todo_items']['Insert']
+type TodoItemInsert = LegacyInsert<'todo_items'>
 
 /**
  * Fetch every todo for the household that could possibly show
@@ -34,7 +35,7 @@ export function useTodos(
       if (!householdId) return []
       const { data, error } = await supabase
         .from('todo_items')
-        .select('*')
+        .select(documentSelect.todo_items)
         .eq('household_id', householdId)
         .or(
           `and(completed_on.is.null,date.lte.${endDate}),and(completed_on.gte.${startDate},completed_on.lte.${endDate})`,
@@ -54,12 +55,12 @@ export function useTodo(householdId: string | undefined, id: string | undefined)
     queryFn: householdId && id ? async () => {
       const { data, error } = await supabase
         .from('todo_items')
-        .select('*')
+        .select(documentSelect.todo_items)
         .eq('household_id', householdId)
         .eq('id', id)
         .maybeSingle()
       if (error) throw error
-      return data
+      return data as TodoItem | null
     } : undefined,
     enabled: !!householdId && !!id,
   })
@@ -69,11 +70,11 @@ export function useCreateTodo() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async (todo: TodoItemInsert) => {
+    mutationFn: async ({ title, note, ...fields }: TodoItemInsert) => {
       const { data, error } = await supabase
         .from('todo_items')
-        .insert(todo)
-        .select()
+        .insert({ ...fields, document: { title, note } })
+        .select(documentSelect.todo_items)
         .single()
 
       if (error) throw error
@@ -154,7 +155,7 @@ export function useCompleteTodo() {
           completed_at: new Date().toISOString(),
         })
         .eq('id', id)
-        .select()
+        .select(documentSelect.todo_items)
         .single()
 
       if (error) throw error
@@ -193,7 +194,7 @@ export function useReopenTodo() {
         .from('todo_items')
         .update({ completed_on: null, completed_at: null })
         .eq('id', id)
-        .select()
+        .select(documentSelect.todo_items)
         .single()
 
       if (error) throw error
@@ -250,12 +251,13 @@ export function useUpdateTodo() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async ({ id, title, date, note }: UpdateTodoArgs) => {
+    mutationFn: async ({ id, householdId, title, date, note }: UpdateTodoArgs) => {
       const { data, error } = await supabase
         .from('todo_items')
-        .update({ title, date, note })
+        .update({ date, document: { title, note } })
         .eq('id', id)
-        .select()
+        .eq('household_id', householdId)
+        .select(documentSelect.todo_items)
         .single()
 
       if (error) throw error

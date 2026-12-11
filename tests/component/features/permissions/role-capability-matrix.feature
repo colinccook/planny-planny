@@ -30,7 +30,8 @@ Feature: Permission rules — role × capability matrix
       | owner | manage members               | true    |
       | owner | see voter names              | true    |
       | owner | see events                   | true    |
-      | owner | record outcomes              | true    |
+      | owner | record meal status           | true    |
+      | owner | manage people and outcomes   | true    |
       | owner | delete household             | true    |
       | owner | use plugin                   | true    |
 
@@ -45,7 +46,8 @@ Feature: Permission rules — role × capability matrix
       | member | manage members              | false   |
       | member | see voter names             | true    |
       | member | see events                  | true    |
-      | member | record outcomes             | true    |
+      | member | record meal status          | true    |
+      | member | manage people and outcomes  | true    |
       | member | delete household            | false   |
       | member | use plugin                  | true    |
 
@@ -60,7 +62,8 @@ Feature: Permission rules — role × capability matrix
       | honoured_guest | manage members  | false   |
       | honoured_guest | see voter names | true    |
       | honoured_guest | see events      | true    |
-      | honoured_guest | record outcomes | true    |
+      | honoured_guest | record meal status | true |
+      | honoured_guest | manage people and outcomes | false |
       | honoured_guest | delete household | false  |
       | honoured_guest | use plugin      | true    |
 
@@ -75,7 +78,8 @@ Feature: Permission rules — role × capability matrix
       | voting_guest | manage members  | false   |
       | voting_guest | see voter names | true    |
       | voting_guest | see events      | true    |
-      | voting_guest | record outcomes | false   |
+      | voting_guest | record meal status | false |
+      | voting_guest | manage people and outcomes | false |
       | voting_guest | delete household | false  |
       | voting_guest | use plugin      | false   |
 
@@ -93,6 +97,7 @@ Feature: Permission rules — role × capability matrix
       | public | see meals       | true    |
       | public | see ideas       | true    |
       | public | see vote counts | true    |
-      | public | record outcomes | false   |
+      | public | record meal status | false |
+      | public | manage people and outcomes | false |
       | public | delete household | false  |
       | public | use plugin      | false   |

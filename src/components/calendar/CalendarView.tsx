@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
-import type { Database } from '../../types/database'
+import type { Household } from '../../lib/portions'
 import {
   useMealPlans,
   useDayContexts,
@@ -24,7 +24,6 @@ import {
 import type { Audience } from '../../lib/permissions'
 import DayRow from './DayRow'
 
-type Household = Database['public']['Tables']['households']['Row']
 
 interface CalendarViewProps {
   household: Household

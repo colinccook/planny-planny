@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react'
-import type { Database } from '../../types/database'
+import type { Household } from '../../lib/portions'
 import { useMealPlans, useDayContexts, useDayPlaceholders } from '../../hooks/useMealPlans'
 import { useMealIdeas, useReactions } from '../../hooks/useMealIdeas'
 import { useTodos, useGroupedTodos } from '../../hooks/useTodos'
@@ -15,7 +15,6 @@ import DayIdeasSection from './DayIdeasSection'
 import { thumbsByIdeaId } from './dayIdeas'
 import DayMealsSection from './DayMealsSection'
 
-type Household = Database['public']['Tables']['households']['Row']
 
 interface DayDetailViewProps {
   date: string

@@ -28,6 +28,11 @@ This script validates:
 - ✅ **Token endpoint (`POST /token`)** — grant type validation, error handling
 - ✅ **Error responses** — correct HTTP status codes (400, 401, 500)
 
+The [MCP integration scenarios](../tests/integration/features/chatgpt-plugin/chatgpt-mcp.feature)
+go further: they use real native OAuth and legacy credentials, check the
+private roster boundary, verify Meal status and document projections, and
+exercise planning history, automatic ticks and corrections.
+
 **Example output:**
 ```
 🔍 Testing ChatGPT Plugin OAuth Edge Functions locally...
@@ -78,9 +83,7 @@ npm run test:integration
 npm run lint
 npm run build
 
-# 5. If all pass, push to main
-git push origin main
-# → CI/CD pipeline will deploy automatically
+# 5. Open a PR; a merge to main triggers deployment after the main gates pass.
 ```
 
 ## Why Local Testing is Important
@@ -118,8 +121,8 @@ supabase start
 **Cause:** OAuth tables don't exist  
 **Fix:**
 ```bash
-supabase db reset
-# This applies all migrations including 20260806000001 and 20260806000002
+supabase migration up --local
+# Applies pending migrations without erasing local data.
 ```
 
 ### Tests fail but CI passes

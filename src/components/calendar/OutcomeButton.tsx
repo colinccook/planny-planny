@@ -11,7 +11,7 @@ interface OutcomeButtonProps {
  * editor record (or revisit) whether the meal actually happened.
  *
  * Three visual states:
- *   • unset            — neutral grey "How did it go?" pill
+ *   • unset            — neutral grey "Meal status" pill
  *   • as_planned       — green ✅ pill
  *   • did_not_happen   — neutral grey pill with the reason as a sub-line
  *
@@ -28,13 +28,13 @@ export default function OutcomeButton({
       <button
         type="button"
         onClick={onClick}
-        className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-200"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-gray-100 px-3 py-1.5 text-xs font-medium text-gray-600 hover:bg-gray-200"
         data-testid="outcome-button"
         data-outcome-state="unset"
-        aria-label={`How did the ${mealTitle} plan go?`}
+        aria-label={`Meal status for ${mealTitle}`}
       >
         <span aria-hidden>📝</span>
-        <span>How did it go?</span>
+        <span>Meal status</span>
       </button>
     )
   }
@@ -44,7 +44,7 @@ export default function OutcomeButton({
       <button
         type="button"
         onClick={onClick}
-        className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-200"
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1.5 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-200"
         data-testid="outcome-button"
         data-outcome-state="as_planned"
         aria-label={`${mealTitle} happened as planned. Tap to change.`}
@@ -65,7 +65,7 @@ export default function OutcomeButton({
     <button
       type="button"
       onClick={onClick}
-      className="inline-flex flex-col items-start gap-0.5 rounded-2xl bg-gray-100 px-3 py-1.5 text-left text-xs font-medium text-gray-600 hover:bg-gray-200"
+      className="inline-flex min-h-11 flex-col items-start gap-0.5 rounded-2xl bg-gray-100 px-3 py-1.5 text-left text-xs font-medium text-gray-600 hover:bg-gray-200"
       data-testid="outcome-button"
       data-outcome-state="did_not_happen"
       aria-label={`${mealTitle} did not happen: ${reasonLabel}. Tap to change.`}

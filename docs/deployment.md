@@ -4,7 +4,45 @@ Pull request checks use local Supabase and never deploy. Merging to `main`
 automatically pushes database migrations to the hosted
 Supabase project, deploys the Edge Functions, and publishes the frontend
 to GitHub Pages — after lint, unit, BDD and Lighthouse checks pass.
-Decision record: [drs/dr-014-continuous-delivery.md](drs/dr-014-continuous-delivery.md).
+Decision records: [delivery](drs/dr-014-continuous-delivery.md) and
+[populated upgrade checks](drs/dr-027-populated-upgrade-check.md).
+
+## Document rollout and rollback
+
+The [document migration](../supabase/migrations/20261211000001_document_content.sql)
+backfills existing rows and checks parity inside the transaction. IDs,
+timestamps, and relationships remain in place. The
+[planning migration](../supabase/migrations/20261211000002_household_planning.sql)
+adds empty private People, outcome and review storage; it doesn't infer
+any of that data from existing headcounts or Meal status.
+
+1. Rehearse the populated upgrade on an expendable local stack. The script
+   resets **only the local stack for this checkout** to the pre-document
+   version, applies synthetic data, upgrades, and checks old/new reads and
+   writes. PR CI runs the same command:
+
+   ```bash
+   PATH="$PWD/node_modules/.bin:$PATH" \
+     bash scripts/check-document-upgrade.sh --reset-disposable-local-stack
+   ```
+
+2. Before merging (which triggers deployment), verify a recoverable hosted
+   backup or point-in-time restore point. Rehearse on an isolated
+   production-sized fixture to assess rewrite duration and table locks.
+   The content migration uses a five-second **lock wait** limit, not a
+   five-second total runtime. Schedule a quiet window if needed; don't
+   move hosted data into shared CI logs or artifacts.
+3. Keep the existing order: database → Edge Functions → Pages. Verify
+   that ordinary meals, legacy connector calls, public shares and Meal
+   status still work, then smoke-test People and Outcomes. Existing app
+   sessions can use ordinary features; sign in again before using the
+   new private planning features.
+4. On migration failure, stop before deploying the new Edge/UI and review
+   the failed migration. If the migrations succeeded but the app or Edge
+   deployment regresses, redeploy the previous app and Edge release
+   **without reverting SQL**. The legacy columns and signatures are still
+   kept in sync. Do not reset the hosted project. Use the verified backup
+   only for a database incident under a separately reviewed restore plan.
 
 ## First-time setup
 

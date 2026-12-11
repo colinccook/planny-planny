@@ -2,10 +2,10 @@ import { useQuery } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
 import { queryKeys } from '../lib/queryKeys'
 import { useAuth } from './useAuth'
-import type { Database } from '../types/database'
 import type { Role } from '../lib/permissions'
+import type { Household } from '../lib/portions'
+import { documentSelect } from '../lib/documentContent'
 
-type Household = Database['public']['Tables']['households']['Row']
 
 /**
  * Raw row shape returned by the Supabase join. Exported because the
@@ -52,12 +52,12 @@ export function useMemberships(): UseMembershipsResult {
       if (!user) return []
       const { data, error } = await supabase
         .from('household_members')
-        .select('household_id, role, households(*)')
+        .select(`household_id, role, households(${documentSelect.households}, household_portions(adults, children, babies))`)
         .eq('user_id', user.id)
         .order('joined_at', { ascending: true })
 
       if (error) throw error
-      return (data ?? []) as unknown as MembershipRow[]
+      return (data ?? []) as MembershipRow[]
     },
     enabled: !!user,
   })

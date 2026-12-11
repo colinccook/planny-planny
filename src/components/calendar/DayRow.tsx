@@ -1,13 +1,13 @@
 import { useNavigate } from 'react-router-dom'
-import type { Database } from '../../types/database'
+import type { AppRow } from '../../types/database'
+import { effectivePortions, type Household } from '../../lib/portions'
 import type { MealPlanWithIngredients } from '../../hooks/useMealPlans'
 import IngredientTag from '../ingredients/IngredientTag'
 import HeaderCountBadge from '../ui/HeaderCountBadge'
 import type { Audience } from '../../lib/permissions'
 
-type Household = Database['public']['Tables']['households']['Row']
-type DayContext = Database['public']['Tables']['day_contexts']['Row']
-type DayPlaceholder = Database['public']['Tables']['day_placeholders']['Row']
+type DayContext = AppRow<'day_contexts'>
+type DayPlaceholder = AppRow<'day_placeholders'>
 
 interface DayRowProps {
   date: string
@@ -65,9 +65,10 @@ export default function DayRow({
   const extraAdults = contexts.reduce((sum, c) => sum + c.extra_adults, 0)
   const extraChildren = contexts.reduce((sum, c) => sum + c.extra_children, 0)
   const extraBabies = contexts.reduce((sum, c) => sum + c.extra_babies, 0)
-  const totalAdults = Math.max(0, household.default_adults + extraAdults)
-  const totalChildren = Math.max(0, household.default_children + extraChildren)
-  const totalBabies = Math.max(0, household.default_babies + extraBabies)
+  const { adults, children, babies } = effectivePortions(household)
+  const totalAdults = Math.max(0, adults + extraAdults)
+  const totalChildren = Math.max(0, children + extraChildren)
+  const totalBabies = Math.max(0, babies + extraBabies)
   const events = contexts
     .map((c) => c.event_name)
     .filter((name): name is string => !!name)

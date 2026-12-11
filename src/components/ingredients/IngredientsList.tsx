@@ -6,10 +6,10 @@ import {
   useDeleteIngredient,
 } from '../../hooks/useIngredients'
 import type { IngredientUsageStat } from '../../hooks/useIngredients'
-import type { Database } from '../../types/database'
+import type { AppRow } from '../../types/database'
 import { SkeletonBlock } from '../ui/Skeleton'
 
-type Ingredient = Database['public']['Tables']['ingredients']['Row']
+type Ingredient = AppRow<'ingredients'>
 
 export type SortOption = 'alphabetical' | 'most-used' | 'least-recent' | 'starred-first'
 

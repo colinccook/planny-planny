@@ -100,8 +100,8 @@ export default function OutcomeTray({
     <Tray
       isOpen={isOpen}
       onClose={onClose}
-      title={`Did the plan for "${mealTitle}" go as expected?`}
-      description="This is the headline metric — your honest answer helps everyone learn what works."
+      title={`Meal status: ${mealTitle}`}
+      description="Did the meal happen as planned? This is separate from checking which outcomes it supported."
     >
       <div className="space-y-4 pb-2" data-testid="outcome-tray-body">
         {step === 'choose' && (
@@ -132,7 +132,7 @@ export default function OutcomeTray({
                 className="mt-2 text-sm font-medium text-gray-500 underline-offset-2 hover:text-gray-700 hover:underline"
                 data-testid="outcome-clear-button"
               >
-                Clear outcome
+                Clear meal status
               </button>
             )}
           </div>

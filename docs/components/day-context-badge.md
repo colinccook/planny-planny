@@ -1,5 +1,8 @@
 # !DayContextBadge
 
+This badge combines the supplied [effective default portions](../features/headcounts.md)
+with visitors and absences, displaying a nonnegative count per category.
+
 Reusable UI documentation for **!DayContextBadge**.
 
 ## Purpose and value
@@ -8,7 +11,7 @@ This component packages a repeatable piece of the Planny Planny interface so use
 
 ## Source and lookup
 
-- [Authoritative source: `DayContextBadge.tsx`](../src/components/calendar/DayContextBadge.tsx)
+- [Authoritative source: `DayContextBadge.tsx`](../../src/components/calendar/DayContextBadge.tsx)
 - [Search all `!DayContextBadge` references](https://github.com/colinccook/planny-planny/search?q=!DayContextBadge&type=code)
 - [Find tests that render or drive it](https://github.com/colinccook/planny-planny/search?q=!DayContextBadge+repo%3Acolinccook%2Fplanny-planny&type=code)
 - [Canonical !UiComponents index](../ui-components.md)

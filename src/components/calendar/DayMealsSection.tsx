@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import type { Database } from '../../types/database'
+import type { AppRow } from '../../types/database'
+import type { Household } from '../../lib/portions'
 import {
   useDeleteMealPlan,
   type MealPlanWithIngredients,
@@ -11,20 +12,21 @@ import {
   type ReactionWithProfile,
 } from '../../hooks/useMealIdeas'
 import { useMealOutcomes } from '../../hooks/useMealOutcomes'
+import { useHouseholdPlanning, useMealGoalReviews } from '../../hooks/useHouseholdPlanning'
 import { useAuth } from '../../hooks/useAuth'
-import { canRecordOutcomes, type Audience } from '../../lib/permissions'
+import { canManagePlanning, canRecordOutcomes, type Audience } from '../../lib/permissions'
 import { canRecordOutcomeOn, todayString } from '../../lib/outcomes'
 import { useOverlay } from '../ui/OverlayProvider'
 import MealCard from './MealCard'
 import CopyMealTray from './CopyMealTray'
 import OutcomeTray from './OutcomeTray'
+import MealGoalTray from './MealGoalTray'
 import MealPromptGenerator from './MealPromptGenerator'
 import Tray from '../ui/Tray'
 import type { Reactor } from '../ui/ReactionButton'
 
-type Household = Database['public']['Tables']['households']['Row']
-type DayContext = Database['public']['Tables']['day_contexts']['Row']
-type MealIdea = Database['public']['Tables']['meal_ideas']['Row']
+type DayContext = AppRow<'day_contexts'>
+type MealIdea = AppRow<'meal_ideas'>
 
 function buildReactors(
   reactions: ReactionWithProfile[],
@@ -88,6 +90,7 @@ export default function DayMealsSection({
 
   const [copyingMeal, setCopyingMeal] = useState<MealPlanWithIngredients | null>(null)
   const [outcomeMeal, setOutcomeMeal] = useState<MealPlanWithIngredients | null>(null)
+  const [goalMealId, setGoalMealId] = useState<string | null>(null)
   // The set of meal_plan ids whose outcome was just-set this session.
   // Drives the one-shot flourish animation on the meal card. Kept in
   // state (rather than a ref) so updating it triggers a re-render and
@@ -99,6 +102,7 @@ export default function DayMealsSection({
   const promptTray = useOverlay(`day-detail:${date}:ai-prompt`)
   const copyTray = useOverlay(`day-detail:${date}:copy-meal`)
   const outcomeTray = useOverlay(`day-detail:${date}:outcome`)
+  const goalTray = useOverlay(`day-detail:${date}:goal-review`)
 
   // Outcomes for this day's meals. We fetch with a single-day window
   // so the cache key matches the calendar's window queries — see
@@ -117,6 +121,12 @@ export default function DayMealsSection({
     () => (mealIdsKey ? mealIdsKey.split('|') : []),
     [mealIdsKey],
   )
+  const planning = useHouseholdPlanning(canManagePlanning(currentRole) && meals.length > 0 ? household.id : undefined)
+  const plan = planning.isSuccess ? planning.data.document : undefined
+  const reviews = useMealGoalReviews(plan ? household.id : undefined, mealIds)
+  const reviewsByMeal = useMemo(() => new Map(reviews.data?.map((review) => [review.meal_id, review])), [reviews.data])
+  const goalMeal = meals.find(({ id }) => id === goalMealId)
+  const hasActiveGoals = plan?.outcomes.some(({ archived }) => !archived)
   const { data: reactions = [] } = useReactions(household.id, 'meal_plan', mealIds)
 
   const reactionsByMealId = useMemo(() => {
@@ -218,12 +228,20 @@ export default function DayMealsSection({
         <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-500">
           Meal plans
         </h4>
+        {(planning.isError || reviews.isError) && canManagePlanning(currentRole) && (
+          <p role="alert" className="text-sm text-red-700">
+            Could not load outcomes: {planning.error?.message ?? reviews.error?.message}
+          </p>
+        )}
         {meals.map((meal) => {
           const mealRxns = reactionsByMealId.get(meal.id) ?? []
           const reactors = buildReactors(mealRxns, user?.id)
           const currentUserEmoji =
             mealRxns.find((r) => r.user_id === user?.id && r.emoji === '👍')?.emoji ?? null
           const outcome = outcomesByMealId.get(meal.id)
+          const goalReview = reviewsByMeal.get(meal.id)
+          const tickCount = Object.keys(goalReview?.ticks ?? {}).length
+          const isUnreviewed = !goalReview?.none_applied && tickCount === 0
           return (
             <MealCard
               key={meal.id}
@@ -240,6 +258,13 @@ export default function DayMealsSection({
               outcome={outcome}
               canRecordOutcome={canRecord}
               onOpenOutcome={canRecord ? () => startOutcome(meal) : undefined}
+              goalReview={plan && reviews.isSuccess && (hasActiveGoals || plan.encourage || !isUnreviewed) ? {
+                label: goalReview?.none_applied ? 'Outcomes: None applied'
+                  : tickCount > 0 ? `Outcomes: ${tickCount} ticked`
+                    : plan.encourage ? 'Review outcomes' : 'Outcomes',
+                encourage: plan.encourage && isUnreviewed,
+                open: () => { setGoalMealId(meal.id); goalTray.open() },
+              } : undefined}
               flourish={justSetOutcomeIds.has(meal.id)}
             />
           )
@@ -284,6 +309,14 @@ export default function DayMealsSection({
             })
           }}
         />
+      )}
+      {goalMeal && plan && (
+        <MealGoalTray key={goalMeal.id} householdId={household.id} mealId={goalMeal.id}
+          mealTitle={goalMeal.title} planning={plan} existing={reviewsByMeal.get(goalMeal.id)}
+          isOpen={goalTray.isOpen} onClose={() => {
+            setGoalMealId(null)
+            goalTray.close()
+          }} />
       )}
     </>
   )

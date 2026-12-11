@@ -1,6 +1,6 @@
 @MealOutcomes
 # #IntegrationTesting #Frontend !OutcomeButton !OutcomeTray
-Feature: Recording meal outcomes
+Feature: Recording Meal status
   As a household editor I want to record whether a planned meal
   actually happened so that the household — and the global headline
   metric — can learn what worked and what got in the way.

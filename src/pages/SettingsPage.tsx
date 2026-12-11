@@ -4,6 +4,8 @@ import { useHousehold } from '../hooks/useHousehold'
 import HouseholdSwitcher from '../components/settings/HouseholdSwitcher'
 import CreateHouseholdForm from '../components/settings/CreateHouseholdForm'
 import HouseholdSettings from '../components/settings/HouseholdSettings'
+import HouseholdPlanningSettings from '../components/settings/HouseholdPlanningSettings'
+import { canManagePlanning } from '../lib/permissions'
 import DayPlaceholders from '../components/settings/DayPlaceholders'
 import MemberList from '../components/settings/MemberList'
 import InviteManager from '../components/settings/InviteManager'
@@ -30,7 +32,7 @@ function SettingsSkeleton() {
 
 export default function SettingsPage() {
   const { user, signOut } = useAuth()
-  const { isLoading, memberships } = useHousehold()
+  const { isLoading, memberships, currentHousehold, currentRole } = useHousehold()
 
   const hasMemberships = memberships.length > 0
 
@@ -74,6 +76,9 @@ export default function SettingsPage() {
               {hasMemberships && (
                 <>
                   <HouseholdSettings />
+                  {currentHousehold && canManagePlanning(currentRole) && (
+                    <HouseholdPlanningSettings key={currentHousehold.id} householdId={currentHousehold.id} />
+                  )}
                   <DayPlaceholders />
                   <MemberList />
                   <InviteManager />

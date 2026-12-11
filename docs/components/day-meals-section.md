@@ -1,5 +1,9 @@
 # !DayMealsSection
 
+The day loads reviews for its listed meals only for Owners and Members.
+It opens the [Outcomes checklist](meal-goal-tray.md) separately from the
+[Meal status tray](outcome-tray.md).
+
 Reusable UI documentation for **!DayMealsSection**.
 
 ## Purpose and value
@@ -8,7 +12,7 @@ This component packages a repeatable piece of the Planny Planny interface so use
 
 ## Source and lookup
 
-- [Authoritative source: `DayMealsSection.tsx`](../src/components/calendar/DayMealsSection.tsx)
+- [Authoritative source: `DayMealsSection.tsx`](../../src/components/calendar/DayMealsSection.tsx)
 - [Search all `!DayMealsSection` references](https://github.com/colinccook/planny-planny/search?q=!DayMealsSection&type=code)
 - [Find tests that render or drive it](https://github.com/colinccook/planny-planny/search?q=!DayMealsSection+repo%3Acolinccook%2Fplanny-planny&type=code)
 - [Canonical !UiComponents index](../ui-components.md)

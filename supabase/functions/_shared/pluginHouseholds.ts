@@ -16,7 +16,7 @@ export class PluginHouseholdError extends Error {
 export async function listPluginHouseholds(supabase: Client, userId: string) {
   const { data: memberships, error: membershipError } = await supabase
     .from('household_members')
-    .select('role, households(id, name)')
+    .select('role, households(id, name:document->>name)')
     .eq('user_id', userId)
     .order('joined_at', { ascending: true })
   if (membershipError) throw new Error(membershipError.message)

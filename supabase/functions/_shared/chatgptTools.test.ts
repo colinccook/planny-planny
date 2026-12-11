@@ -16,7 +16,7 @@ describe('ChatGPT MCP tool definitions', () => {
       expect(tool.description).toBeTruthy()
       expect(tool.inputSchema).toBeTruthy()
       expect(tool.outputSchema).toBeTruthy()
-      expect(tool.annotations).toEqual({
+      expect(tool.annotations).toMatchObject({
         readOnlyHint: expect.any(Boolean),
         openWorldHint: false,
         destructiveHint: expect.any(Boolean),
@@ -38,6 +38,7 @@ describe('ChatGPT MCP tool definitions', () => {
       'delete_meal',
       'record_meal_outcome',
       'clear_meal_outcome',
+      'remove_meal_goal_ticks',
       'delete_meal_idea',
       'update_event',
       'delete_event',

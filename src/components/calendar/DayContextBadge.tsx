@@ -1,6 +1,6 @@
-import type { Database } from '../../types/database'
+import type { AppRow } from '../../types/database'
 
-type DayContext = Database['public']['Tables']['day_contexts']['Row']
+type DayContext = AppRow<'day_contexts'>
 
 interface DayContextBadgeProps {
   defaultAdults: number

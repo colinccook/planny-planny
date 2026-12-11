@@ -27,6 +27,7 @@ import {
 export function useHouseholdRealtime(
   householdId: string | null | undefined,
   onEvent?: RealtimeEventListener,
+  includePlanning = false,
 ): void {
   const queryClient = useQueryClient()
   const managerRef = useRef<HouseholdRealtimeManager | null>(null)
@@ -63,8 +64,8 @@ export function useHouseholdRealtime(
       if (manager.householdId !== null) manager.unsubscribe()
       return
     }
-    if (manager.householdId !== householdId) {
-      manager.subscribe(householdId)
+    if (manager.householdId !== householdId || manager.includesPlanning !== includePlanning) {
+      manager.subscribe(householdId, includePlanning)
     }
-  }, [householdId])
+  }, [householdId, includePlanning])
 }

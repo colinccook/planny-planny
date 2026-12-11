@@ -23,6 +23,10 @@ manage your household meal plan by chatting with Claude.
   (see [@ChatGPTPlugin → History and inspiration tools](chatgpt-plugin.md#history-and-inspiration-tools)).
   Raw meal listings can continue within a busy day; follow `next_cursor`
   with the same date range rather than increasing the page size.
+- Ask **“Which goals haven't we supported recently?”** or **“Remove the
+  vegetarian tick from the beef stew.”** With Owner or Member access,
+  Claude can use recent outcome history and add or correct ticks. It does
+  not receive roster names or birth fields.
 
 ## How to connect
 
@@ -61,8 +65,12 @@ in Settings.
   the switch before proceeding: later meal, todo, idea and event calls use it.
 - Owners, members and honoured guests may select and use a household through
   the connector. Voting guests may discover their memberships but cannot
-  select a restricted household or use its planning tools. Public links do
+  select a restricted household or use its tools. Public links do
   not grant connector access.
+- Only Owners and Members can use the
+  [goal context and correction tools](chatgpt-plugin.md#planning-with-outcomes).
+  They use goal wording, rough age bands and portion totals to plan, and
+  report actual changes to the optional review. Meal status stays separate.
 - When several households exist without a valid saved choice, Claude asks
   which to use rather than guessing. When there is only one, it is used
   automatically. A stale preference never grants access to a former household.

@@ -1,5 +1,9 @@
 # !OAuthConsentPage
 
+Consent explains that Owner/Member connections can use projected planning
+context and record supported goal ticks. See [the connector tools and
+permissions](../features/chatgpt-plugin.md#planning-with-outcomes).
+
 Reusable UI documentation for **!OAuthConsentPage**.
 
 ## Purpose and value
@@ -8,7 +12,7 @@ This component packages a repeatable piece of the Planny Planny interface so use
 
 ## Source and lookup
 
-- [Authoritative source: `OAuthConsentPage.tsx`](../src/pages/OAuthConsentPage.tsx)
+- [Authoritative source: `OAuthConsentPage.tsx`](../../src/pages/OAuthConsentPage.tsx)
 - [Search all `!OAuthConsentPage` references](https://github.com/colinccook/planny-planny/search?q=!OAuthConsentPage&type=code)
 - [Find tests that render or drive it](https://github.com/colinccook/planny-planny/search?q=!OAuthConsentPage+repo%3Acolinccook%2Fplanny-planny&type=code)
 - [Canonical !UiComponents index](../ui-components.md)

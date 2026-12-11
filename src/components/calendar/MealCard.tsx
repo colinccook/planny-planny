@@ -29,6 +29,7 @@ interface MealCardProps {
   canRecordOutcome?: boolean
   /** Open the OutcomeTray for this meal. */
   onOpenOutcome?: () => void
+  goalReview?: { label: string; encourage: boolean; open: () => void }
   /** True when the outcome was just-set this session — drives the
    *  one-shot "flourish" celebration animation. */
   flourish?: boolean
@@ -48,6 +49,7 @@ export default function MealCard({
   outcome,
   canRecordOutcome,
   onOpenOutcome,
+  goalReview,
   flourish,
 }: MealCardProps) {
   const [confirming, setConfirming] = useState(false)
@@ -208,13 +210,22 @@ export default function MealCard({
         </div>
       )}
 
-      {canRecordOutcome && onOpenOutcome && (
-        <div className="mt-2">
+      {((canRecordOutcome && onOpenOutcome) || goalReview) && (
+        <div className="mt-2 flex flex-wrap items-start gap-2">
+          {canRecordOutcome && onOpenOutcome && (
           <OutcomeButton
             outcome={outcome}
             onClick={onOpenOutcome}
             mealTitle={meal.title}
           />
+          )}
+          {goalReview && (
+            <button type="button" className={`min-h-11 rounded-full px-3 text-xs font-medium ${
+              goalReview.encourage ? 'bg-violet-100 text-violet-900' : 'bg-white/80 text-gray-700'
+            }`} onClick={goalReview.open} aria-label={`${goalReview.label} for ${meal.title}`}>
+              {goalReview.label}
+            </button>
+          )}
         </div>
       )}
     </div>

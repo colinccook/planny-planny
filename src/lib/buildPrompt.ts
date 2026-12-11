@@ -1,7 +1,7 @@
-import type { Database } from '../types/database'
+import type { AppRow } from '../types/database'
+import { effectivePortions, type Household } from './portions'
 
-type Household = Database['public']['Tables']['households']['Row']
-type DayContext = Database['public']['Tables']['day_contexts']['Row']
+type DayContext = AppRow<'day_contexts'>
 
 export type Complexity = 'easy' | 'complicated'
 
@@ -47,9 +47,10 @@ export function buildPrompt({
   const extraAdults = contexts.reduce((sum, c) => sum + c.extra_adults, 0)
   const extraChildren = contexts.reduce((sum, c) => sum + c.extra_children, 0)
   const extraBabies = contexts.reduce((sum, c) => sum + c.extra_babies, 0)
-  const totalAdults = household.default_adults + extraAdults
-  const totalChildren = household.default_children + extraChildren
-  const totalBabies = household.default_babies + extraBabies
+  const { adults, children, babies } = effectivePortions(household)
+  const totalAdults = Math.max(0, adults + extraAdults)
+  const totalChildren = Math.max(0, children + extraChildren)
+  const totalBabies = Math.max(0, babies + extraBabies)
 
   const lines: string[] = []
 

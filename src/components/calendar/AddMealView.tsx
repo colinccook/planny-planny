@@ -9,9 +9,9 @@ import {
   useCreateIngredient,
   useIngredientUsageStats,
 } from '../../hooks/useIngredients'
-import type { Database } from '../../types/database'
+import type { AppRow } from '../../types/database'
 
-type Ingredient = Database['public']['Tables']['ingredients']['Row']
+type Ingredient = AppRow<'ingredients'>
 
 interface AddMealViewProps {
   householdId: string

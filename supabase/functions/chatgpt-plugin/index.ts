@@ -55,7 +55,9 @@ import { createClient } from 'npm:@supabase/supabase-js@2.117.2'
 import { createMcpHandler } from '@modelcontextprotocol/server'
 import { withOAuthProtectedResource, withSupabase } from '@supabase/server'
 import type { Database } from '../../../src/types/database.ts'
-import { createChatGptMcpServer, LIST_MEALS_DEFAULT_LIMIT, LIST_MEALS_MAX_LIMIT } from '../_shared/chatgptTools.ts'
+import type { ContentPatch } from '../../../src/lib/documentContent.ts'
+import { canManagePlanning } from '../../../src/lib/permissions.ts'
+import { createChatGptMcpServer, LIST_MEALS_DEFAULT_LIMIT, LIST_MEALS_MAX_LIMIT, mealGoalAdd, mealGoalRemove } from '../_shared/chatgptTools.ts'
 import {
   groupMealsByDish,
   type HistoryIngredient,
@@ -66,6 +68,8 @@ import {
   summariseIngredients,
 } from '../_shared/mealHistory.ts'
 import { listPluginHouseholds, PluginHouseholdError, resolvePluginHousehold, switchPluginHousehold } from '../_shared/pluginHouseholds.ts'
+
+type Client = ReturnType<typeof createClient<Database>>
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -136,15 +140,33 @@ function yearAgo(): string {
   return d.toISOString().slice(0, 10)
 }
 
+const TODO_SELECT = 'id, title:document->>title, note:document->>note, date, completed_on, completed_at, user_id, created_at'
+const MEAL_CONTENT = 'title:document->>title, description:document->>description'
+const MEAL_SELECT = `id, ${MEAL_CONTENT}, date, household_id, created_at` as const
+const IDEA_SELECT = `id, ${MEAL_CONTENT}, date, created_at` as const
+const EVENT_SELECT =
+  'id, date, end_date, event_name:document->>event_name, extra_adults:document->extra_adults, extra_children:document->extra_children, extra_babies:document->extra_babies, created_at'
+const STATUS_SELECT = 'meal_plan_id, status, reason:document->>reason, note:document->>note'
+const REST_STATUS_SELECT = `id, ${STATUS_SELECT}, recorded_by, created_at, updated_at` as const
+const INGREDIENT_SELECT = 'id, name:document->>name, starred:document->starred, warning:document->warning'
 const HISTORY_MEAL_SELECT =
-  'id, title, date, outcome:meal_outcomes(status), ingredients:meal_plan_ingredients(ingredients(id, name, starred, warning))'
+  `id, title:document->>title, date, outcome:meal_outcomes(status), ingredients:meal_plan_ingredients(ingredients(${INGREDIENT_SELECT}))` as const
 
 interface HistoryMealSelectRow {
   id: string
   title: string
   date: string
   outcome: { status: 'as_planned' | 'did_not_happen' }[] | { status: 'as_planned' | 'did_not_happen' } | null
-  ingredients: { ingredients: HistoryIngredient | null }[] | null
+  ingredients: { ingredients: IngredientProjection | null }[] | null
+}
+
+type IngredientProjection = Omit<HistoryIngredient, 'starred' | 'warning'> & { starred: unknown; warning: unknown }
+
+function readIngredient({ id, name, starred, warning }: IngredientProjection): HistoryIngredient {
+  if (typeof starred !== 'boolean' || typeof warning !== 'boolean') {
+    throw new Error('Invalid ingredient flags in meal data.')
+  }
+  return { id, name, starred, warning }
 }
 
 function toHistoryMealRows(rows: unknown): HistoryMealRow[] {
@@ -157,13 +179,14 @@ function toHistoryMealRows(rows: unknown): HistoryMealRow[] {
       outcome_status: outcome?.status ?? null,
       ingredients: (row.ingredients ?? [])
         .map((link) => link.ingredients)
-        .filter((ingredient): ingredient is HistoryIngredient => ingredient !== null),
+        .filter((ingredient): ingredient is IngredientProjection => ingredient !== null)
+        .map(readIngredient),
     }
   })
 }
 
 async function fetchHistoryMeals(
-  supabase: ReturnType<typeof createClient>,
+  supabase: Client,
   householdId: string,
   from: string,
   to: string,
@@ -184,18 +207,18 @@ async function fetchHistoryMeals(
   })
 }
 
-async function fetchHouseholdIngredients(supabase: ReturnType<typeof createClient>, householdId: string) {
+async function fetchHouseholdIngredients(supabase: Client, householdId: string) {
   return collectHistoryRows<HistoryIngredient>(async (after, limit) => {
     let query = supabase
       .from('ingredients')
-      .select('id, name, starred, warning')
+      .select(INGREDIENT_SELECT)
       .eq('household_id', householdId)
       .order('id')
       .limit(limit)
     if (after) query = query.gt('id', after)
     const { data, error } = await query
     if (error) throw new Error(error.message)
-    return data ?? []
+    return (data ?? []).map(readIngredient)
   })
 }
 
@@ -553,7 +576,7 @@ function mcpError(
 async function executeMcpTool(
   toolName: string,
   args: Record<string, unknown>,
-  supabase: ReturnType<typeof createClient>,
+  supabase: Client,
   userId: string,
   householdId: string,
 ): Promise<unknown> {
@@ -565,7 +588,7 @@ async function executeMcpTool(
     const completed = args.completed === true
     let q = supabase
       .from('todo_items')
-      .select('id, title, note, date, completed_on, completed_at, user_id, created_at')
+      .select(TODO_SELECT)
       .eq('household_id', hid)
       .order('date', { ascending: true })
       .order('created_at', { ascending: true })
@@ -587,11 +610,10 @@ async function executeMcpTool(
       .insert({
         household_id: hid,
         user_id: userId,
-        title,
         date: typeof args.date === 'string' ? args.date : today(),
-        note: typeof args.note === 'string' ? args.note : null,
+        document: { title, note: typeof args.note === 'string' ? args.note : null },
       })
-      .select('id, title, note, date, completed_on, completed_at, user_id, created_at')
+      .select(TODO_SELECT)
       .single()
     if (error) throw new Error(error.message)
     return { todo: data }
@@ -600,18 +622,17 @@ async function executeMcpTool(
   if (toolName === 'update_todo') {
     const id = args.id
     if (typeof id !== 'string') throw new Error('id is required')
-    const patch: Record<string, unknown> = {}
-    if (typeof args.title === 'string') patch.title = args.title
-    if (typeof args.date === 'string') patch.date = args.date
-    if (typeof args.note === 'string') patch.note = args.note
-    if (args.note === null) patch.note = null
-    if (Object.keys(patch).length === 0) throw new Error('No fields to update')
+    const document: ContentPatch<'todo_items'> = {}
+    if (typeof args.title === 'string') document.title = args.title
+    if (typeof args.note === 'string' || args.note === null) document.note = args.note
+    const date = typeof args.date === 'string' ? args.date : undefined
+    if (date === undefined && Object.keys(document).length === 0) throw new Error('No fields to update')
     const { data, error } = await supabase
       .from('todo_items')
-      .update(patch)
+      .update({ date, document })
       .eq('id', id)
       .eq('household_id', hid)
-      .select('id, title, note, date, completed_on, completed_at, user_id, created_at')
+      .select(TODO_SELECT)
       .single()
     if (error) throw new Error(error.message)
     if (!data) throw new Error('Todo not found')
@@ -629,7 +650,7 @@ async function executeMcpTool(
       .update({ completed_on: completedOn, completed_at: new Date().toISOString() })
       .eq('id', id)
       .eq('household_id', hid)
-      .select('id, title, note, date, completed_on, completed_at, user_id, created_at')
+      .select(TODO_SELECT)
       .single()
     if (error) throw new Error(error.message)
     if (!data) throw new Error('Todo not found')
@@ -644,7 +665,7 @@ async function executeMcpTool(
       .update({ completed_on: null, completed_at: null })
       .eq('id', id)
       .eq('household_id', hid)
-      .select('id, title, note, date, completed_on, completed_at, user_id, created_at')
+      .select(TODO_SELECT)
       .single()
     if (error) throw new Error(error.message)
     if (!data) throw new Error('Todo not found')
@@ -677,7 +698,7 @@ async function executeMcpTool(
     const cursor = typeof args.cursor === 'string' ? parseMealCursor(args.cursor) : undefined
     let query = supabase
       .from('meal_plans')
-      .select('id, title, description, date, created_at, ingredients:meal_plan_ingredients(ingredients(name))')
+      .select(`id, ${MEAL_CONTENT}, date, created_at, ingredients:meal_plan_ingredients(ingredients(name:document->>name))`)
       .eq('household_id', hid)
       .gte('date', from)
       .lte('date', to)
@@ -744,11 +765,10 @@ async function executeMcpTool(
       .from('meal_plans')
       .insert({
         household_id: hid,
-        title,
         date: typeof args.date === 'string' ? args.date : new Date().toISOString().slice(0, 10),
-        description: typeof args.description === 'string' ? args.description : null,
+        document: { title, description: typeof args.description === 'string' ? args.description : null },
       })
-      .select('id, title, description, date, household_id, created_at')
+      .select(MEAL_SELECT)
       .single()
     if (error) throw new Error(error.message)
     return { meal: data }
@@ -757,18 +777,17 @@ async function executeMcpTool(
   if (toolName === 'update_meal') {
     const id = args.id
     if (typeof id !== 'string') throw new Error('id is required')
-    const patch: Record<string, unknown> = {}
-    if (typeof args.title === 'string') patch.title = args.title
-    if (typeof args.date === 'string') patch.date = args.date
-    if (typeof args.description === 'string') patch.description = args.description
-    if (args.description === null) patch.description = null
-    if (Object.keys(patch).length === 0) throw new Error('No fields to update')
+    const document: ContentPatch<'meal_plans'> = {}
+    if (typeof args.title === 'string') document.title = args.title
+    if (typeof args.description === 'string' || args.description === null) document.description = args.description
+    const date = typeof args.date === 'string' ? args.date : undefined
+    if (date === undefined && Object.keys(document).length === 0) throw new Error('No fields to update')
     const { data, error } = await supabase
       .from('meal_plans')
-      .update(patch)
+      .update({ date, document })
       .eq('id', id)
       .eq('household_id', hid)
-      .select('id, title, description, date, household_id, created_at')
+      .select(MEAL_SELECT)
       .single()
     if (error) throw new Error(error.message)
     if (!data) throw new Error('Meal not found')
@@ -784,7 +803,7 @@ async function executeMcpTool(
       .rpc('reschedule_meal_plan', {
         p_household_id: hid, p_meal_id: id, p_date: targetDate, p_copy: toolName === 'copy_meal',
       })
-      .select('id, title, description, date, household_id, created_at')
+      .select(MEAL_SELECT)
       .single()
     if (error) throw new Error(error.message)
     if (!data) throw new Error('Meal not found')
@@ -815,7 +834,7 @@ async function executeMcpTool(
     })()
     const { data, error } = await supabase
       .from('meal_outcomes')
-      .select('meal_plan_id, status, reason, note, meal_plans!inner(date, title)')
+      .select(`${STATUS_SELECT}, meal_plans!inner(date, title:document->>title)`)
       .eq('household_id', hid)
       .gte('meal_plans.date', from)
       .lte('meal_plans.date', to)
@@ -832,7 +851,7 @@ async function executeMcpTool(
     const mealId = args.meal_id
     const status = args.status
     if (typeof mealId !== 'string') throw new Error('meal_id is required')
-    if (typeof status !== 'string') throw new Error('status is required')
+    if (status !== 'as_planned' && status !== 'did_not_happen') throw new Error('Invalid meal status')
     const { data: meal, error: mealError } = await supabase
       .from('meal_plans')
       .select('id')
@@ -851,13 +870,15 @@ async function executeMcpTool(
           meal_plan_id: mealId,
           household_id: hid,
           status,
-          reason: typeof reason === 'string' ? reason : null,
-          note: typeof note === 'string' ? note : null,
+          document: {
+            reason: typeof reason === 'string' ? reason : null,
+            note: typeof note === 'string' ? note : null,
+          },
           recorded_by: userId,
         },
         { onConflict: 'meal_plan_id' },
       )
-      .select('meal_plan_id, status, reason, note')
+      .select(STATUS_SELECT)
       .single()
     if (error) throw new Error(error.message)
     return {
@@ -890,7 +911,7 @@ async function executeMcpTool(
   if (toolName === 'list_ideas') {
     const { data, error } = await supabase
       .from('meal_ideas')
-      .select('id, title, description, date, created_at')
+      .select(IDEA_SELECT)
       .eq('household_id', hid)
       .order('created_at', { ascending: false })
       .limit(50)
@@ -905,11 +926,10 @@ async function executeMcpTool(
       .from('meal_ideas')
       .insert({
         household_id: hid,
-        title,
-        description: typeof args.description === 'string' ? args.description : null,
+        document: { title, description: typeof args.description === 'string' ? args.description : null },
         date: typeof args.date === 'string' ? args.date : today(),
       })
-      .select('id, title, description, date, created_at')
+      .select(IDEA_SELECT)
       .single()
     if (error) throw new Error(error.message)
     return { idea: data }
@@ -939,7 +959,7 @@ async function executeMcpTool(
     })()
     const { data, error } = await supabase
       .from('day_contexts')
-      .select('id, date, end_date, event_name, extra_adults, extra_children, extra_babies, created_at')
+      .select(EVENT_SELECT)
       .eq('household_id', hid)
       .lte('date', to)
       .or(`end_date.gte.${from},and(end_date.is.null,date.gte.${from})`)
@@ -949,19 +969,21 @@ async function executeMcpTool(
   }
 
   if (toolName === 'create_event') {
-    if (!args.date) throw new Error('date is required')
+    if (typeof args.date !== 'string' || !args.date) throw new Error('date is required')
     const { data, error } = await supabase
       .from('day_contexts')
       .insert({
         household_id: hid,
         date: args.date,
         end_date: typeof args.end_date === 'string' ? args.end_date : null,
-        event_name: typeof args.event_name === 'string' ? args.event_name : null,
-        extra_adults: typeof args.extra_adults === 'number' ? args.extra_adults : 0,
-        extra_children: typeof args.extra_children === 'number' ? args.extra_children : 0,
-        extra_babies: typeof args.extra_babies === 'number' ? args.extra_babies : 0,
+        document: {
+          event_name: typeof args.event_name === 'string' ? args.event_name : null,
+          extra_adults: typeof args.extra_adults === 'number' ? args.extra_adults : 0,
+          extra_children: typeof args.extra_children === 'number' ? args.extra_children : 0,
+          extra_babies: typeof args.extra_babies === 'number' ? args.extra_babies : 0,
+        },
       })
-      .select('id, date, end_date, event_name, extra_adults, extra_children, extra_babies, created_at')
+      .select(EVENT_SELECT)
       .single()
     if (error) throw new Error(error.message)
     return { event: data }
@@ -970,22 +992,20 @@ async function executeMcpTool(
   if (toolName === 'update_event') {
     const id = args.id
     if (typeof id !== 'string') throw new Error('id is required')
-    const patch: Record<string, unknown> = {}
-    if (typeof args.date === 'string') patch.date = args.date
-    if (typeof args.end_date === 'string') patch.end_date = args.end_date
-    if (args.end_date === null) patch.end_date = null
-    if (typeof args.event_name === 'string') patch.event_name = args.event_name
-    if (args.event_name === null) patch.event_name = null
-    if (typeof args.extra_adults === 'number') patch.extra_adults = args.extra_adults
-    if (typeof args.extra_children === 'number') patch.extra_children = args.extra_children
-    if (typeof args.extra_babies === 'number') patch.extra_babies = args.extra_babies
-    if (Object.keys(patch).length === 0) throw new Error('No fields to update')
+    const document: ContentPatch<'day_contexts'> = {}
+    const date = typeof args.date === 'string' ? args.date : undefined
+    const end_date = typeof args.end_date === 'string' || args.end_date === null ? args.end_date : undefined
+    if (typeof args.event_name === 'string' || args.event_name === null) document.event_name = args.event_name
+    if (typeof args.extra_adults === 'number') document.extra_adults = args.extra_adults
+    if (typeof args.extra_children === 'number') document.extra_children = args.extra_children
+    if (typeof args.extra_babies === 'number') document.extra_babies = args.extra_babies
+    if (date === undefined && end_date === undefined && Object.keys(document).length === 0) throw new Error('No fields to update')
     const { data, error } = await supabase
       .from('day_contexts')
-      .update(patch)
+      .update({ date, end_date, document })
       .eq('id', id)
       .eq('household_id', hid)
-      .select('id, date, end_date, event_name, extra_adults, extra_children, extra_babies, created_at')
+      .select(EVENT_SELECT)
       .single()
     if (error) throw new Error(error.message)
     if (!data) throw new Error('Event not found')
@@ -1016,7 +1036,7 @@ async function executeMcpTool(
     })()
     const { data: meals, error } = await supabase
       .from('meal_plans')
-      .select('id, title, date, ingredients:meal_plan_ingredients(ingredient_id, ingredients(id, name, starred, warning))')
+      .select(`id, title:document->>title, date, ingredients:meal_plan_ingredients(ingredient_id, ingredients(${INGREDIENT_SELECT}))`)
       .eq('household_id', hid)
       .gte('date', from)
       .lte('date', to)
@@ -1070,7 +1090,7 @@ async function executePluginTool(
   toolName: string,
   args: Record<string, unknown>,
   req: Request,
-  supabase: ReturnType<typeof createClient<Database>>,
+  supabase: Client,
   userId: string,
 ) {
   if (toolName === 'list_households') return await listPluginHouseholds(supabase, userId)
@@ -1083,6 +1103,25 @@ async function executePluginTool(
   const household = await resolvePluginHousehold(
     supabase, userId, new URL(req.url).searchParams.get('household_id'),
   )
+  if (toolName === 'get_meal_planning_context' || toolName === 'add_meal_goal_ticks' || toolName === 'remove_meal_goal_ticks') {
+    if (!canManagePlanning(household.role)) {
+      throw new PluginHouseholdError('Only household Owners and Members can access planning details.', -32003)
+    }
+    if (toolName === 'get_meal_planning_context') {
+      const { data, error } = await supabase.rpc('get_meal_planning_context', { p_household_id: household.id })
+      if (error) throw new Error(error.message)
+      return data
+    }
+    const isAdd = toolName === 'add_meal_goal_ticks'
+    const update = isAdd ? mealGoalAdd.parse(args) : mealGoalRemove.parse(args)
+    const ids = 'outcomes' in update ? update.outcomes.map(({ outcome_id }) => outcome_id) : update.outcome_ids
+    const { data, error } = await supabase.rpc('change_meal_goal_review', {
+      p_household_id: household.id, p_meal_id: update.meal_id, p_outcome_ids: ids,
+      p_action: isAdd ? 'mcp_add' : 'mcp_remove',
+    })
+    if (error) throw new Error(error.message)
+    return data
+  }
   return await executeMcpTool(toolName, args, supabase, userId, household.id)
 }
 
@@ -1156,7 +1195,7 @@ async function handleMcp(
   if (method === 'tools/call') {
     // Auth is required for data access.
     const authHeader = req.headers.get('Authorization') ?? ''
-    const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+    const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
       global: { headers: { Authorization: authHeader } },
     })
     const { data: { user }, error: authError } = await supabase.auth.getUser()
@@ -1239,7 +1278,7 @@ Deno.serve(async (req: Request) => {
 
   // Build a client that carries the caller's JWT so RLS applies.
   const authHeader = req.headers.get('Authorization') ?? ''
-  const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+  const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
     global: { headers: { Authorization: authHeader } },
   })
 
@@ -1294,7 +1333,7 @@ Deno.serve(async (req: Request) => {
     const completed = url.searchParams.get('completed')
     let q = supabase
       .from('todo_items')
-      .select('id, title, note, date, completed_on, completed_at, user_id, created_at')
+      .select(TODO_SELECT)
       .eq('household_id', hid)
       .order('date', { ascending: true })
       .order('created_at', { ascending: true })
@@ -1324,8 +1363,8 @@ Deno.serve(async (req: Request) => {
 
     const { data, error } = await supabase
       .from('todo_items')
-      .insert({ household_id: hid, title, date, note, created_by: user.id })
-      .select('id, title, note, date, completed_on, completed_at, user_id, created_at')
+      .insert({ household_id: hid, document: { title, note }, date, created_by: user.id })
+      .select(TODO_SELECT)
       .single()
 
     if (error) return err(error.message, 500)
@@ -1337,19 +1376,19 @@ Deno.serve(async (req: Request) => {
     const body = await parseBody(req)
     if (body instanceof Response) return body
 
-    const patch: Record<string, unknown> = {}
-    if (typeof body.title === 'string') patch.title = body.title.trim()
-    if (typeof body.date === 'string') patch.date = body.date
-    if ('note' in body) patch.note = typeof body.note === 'string' ? body.note : null
+    const document: ContentPatch<'todo_items'> = {}
+    if (typeof body.title === 'string') document.title = body.title.trim()
+    const date = typeof body.date === 'string' ? body.date : undefined
+    if ('note' in body) document.note = typeof body.note === 'string' ? body.note : null
 
-    if (Object.keys(patch).length === 0) return err('No fields to update')
+    if (date === undefined && Object.keys(document).length === 0) return err('No fields to update')
 
     const { data, error } = await supabase
       .from('todo_items')
-      .update(patch)
+      .update({ date, document })
       .eq('id', resourceId)
       .eq('household_id', hid)
-      .select('id, title, note, date, completed_on, completed_at, user_id, created_at')
+      .select(TODO_SELECT)
       .single()
 
     if (error) return err(error.message, 500)
@@ -1369,7 +1408,7 @@ Deno.serve(async (req: Request) => {
       .update({ completed_on: completedOn, completed_at: new Date().toISOString() })
       .eq('id', resourceId)
       .eq('household_id', hid)
-      .select('id, title, note, date, completed_on, completed_at, user_id, created_at')
+      .select(TODO_SELECT)
       .single()
 
     if (error) return err(error.message, 500)
@@ -1384,7 +1423,7 @@ Deno.serve(async (req: Request) => {
       .update({ completed_on: null, completed_at: null })
       .eq('id', resourceId)
       .eq('household_id', hid)
-      .select('id, title, note, date, completed_on, completed_at, user_id, created_at')
+      .select(TODO_SELECT)
       .single()
 
     if (error) return err(error.message, 500)
@@ -1415,7 +1454,7 @@ Deno.serve(async (req: Request) => {
 
     const { data, error } = await supabase
       .from('meal_plans')
-      .select('id, date, title, description, created_at')
+      .select(IDEA_SELECT)
       .eq('household_id', hid)
       .gte('date', from)
       .lte('date', to)
@@ -1438,8 +1477,8 @@ Deno.serve(async (req: Request) => {
 
     const { data, error } = await supabase
       .from('meal_plans')
-      .insert({ household_id: hid, title, date, description, created_by: user.id })
-      .select('id, date, title, description, created_at')
+      .insert({ household_id: hid, document: { title, description }, date, created_by: user.id })
+      .select(IDEA_SELECT)
       .single()
 
     if (error) return err(error.message, 500)
@@ -1451,19 +1490,19 @@ Deno.serve(async (req: Request) => {
     const body = await parseBody(req)
     if (body instanceof Response) return body
 
-    const patch: Record<string, unknown> = {}
-    if (typeof body.title === 'string') patch.title = body.title.trim()
-    if (typeof body.date === 'string') patch.date = body.date
-    if ('description' in body) patch.description = typeof body.description === 'string' ? body.description : null
+    const document: ContentPatch<'meal_plans'> = {}
+    if (typeof body.title === 'string') document.title = body.title.trim()
+    const date = typeof body.date === 'string' ? body.date : undefined
+    if ('description' in body) document.description = typeof body.description === 'string' ? body.description : null
 
-    if (Object.keys(patch).length === 0) return err('No fields to update')
+    if (date === undefined && Object.keys(document).length === 0) return err('No fields to update')
 
     const { data, error } = await supabase
       .from('meal_plans')
-      .update(patch)
+      .update({ date, document })
       .eq('id', resourceId)
       .eq('household_id', hid)
-      .select('id, date, title, description, created_at')
+      .select(IDEA_SELECT)
       .single()
 
     if (error) return err(error.message, 500)
@@ -1485,7 +1524,7 @@ Deno.serve(async (req: Request) => {
       .rpc('reschedule_meal_plan', {
         p_household_id: hid, p_meal_id: resourceId, p_date: targetDate, p_copy: !move,
       })
-      .select('id, date, title, description, created_at')
+      .select(IDEA_SELECT)
       .single()
 
     if (error?.code === 'P0002') return err('Meal not found', 404)
@@ -1520,7 +1559,7 @@ Deno.serve(async (req: Request) => {
 
     const { data, error } = await supabase
       .from('meal_outcomes')
-      .select('id, meal_plan_id, status, reason, note, recorded_by, created_at, updated_at, meal_plans!inner(date, title)')
+      .select(`${REST_STATUS_SELECT}, meal_plans!inner(date, title:document->>title)`)
       .eq('household_id', hid)
       .gte('meal_plans.date', from)
       .lte('meal_plans.date', to)
@@ -1549,10 +1588,10 @@ Deno.serve(async (req: Request) => {
     const { data, error } = await supabase
       .from('meal_outcomes')
       .upsert(
-        { meal_plan_id: resourceId, household_id: hid, status, reason, note, recorded_by: user.id },
+        { meal_plan_id: resourceId, household_id: hid, status, document: { reason, note }, recorded_by: user.id },
         { onConflict: 'meal_plan_id' },
       )
-      .select('id, meal_plan_id, status, reason, note, recorded_by, created_at, updated_at')
+      .select(REST_STATUS_SELECT)
       .single()
 
     if (error) return err(error.message, 500)
@@ -1579,7 +1618,7 @@ Deno.serve(async (req: Request) => {
   if (resource === 'ideas' && !resourceId && req.method === 'GET') {
     const { data, error } = await supabase
       .from('meal_ideas')
-      .select('id, title, description, date, created_at')
+      .select(IDEA_SELECT)
       .eq('household_id', hid)
       .order('created_at', { ascending: false })
       .limit(50)
@@ -1601,8 +1640,8 @@ Deno.serve(async (req: Request) => {
 
     const { data, error } = await supabase
       .from('meal_ideas')
-      .insert({ household_id: hid, title, description, date, created_by: user.id })
-      .select('id, title, description, date, created_at')
+      .insert({ household_id: hid, document: { title, description }, date, created_by: user.id })
+      .select(IDEA_SELECT)
       .single()
 
     if (error) return err(error.message, 500)
@@ -1632,7 +1671,7 @@ Deno.serve(async (req: Request) => {
 
     const { data, error } = await supabase
       .from('day_contexts')
-      .select('id, date, end_date, event_name, extra_adults, extra_children, extra_babies, created_at')
+      .select(EVENT_SELECT)
       .eq('household_id', hid)
       .lte('date', to)
       .or(`end_date.gte.${from},and(end_date.is.null,date.gte.${from})`)
@@ -1656,8 +1695,8 @@ Deno.serve(async (req: Request) => {
 
     const { data, error } = await supabase
       .from('day_contexts')
-      .insert({ household_id: hid, date, end_date, event_name, extra_adults, extra_children, extra_babies })
-      .select('id, date, end_date, event_name, extra_adults, extra_children, extra_babies, created_at')
+      .insert({ household_id: hid, date, end_date, document: { event_name, extra_adults, extra_children, extra_babies } })
+      .select(EVENT_SELECT)
       .single()
 
     if (error) return err(error.message, 500)
@@ -1669,22 +1708,22 @@ Deno.serve(async (req: Request) => {
     const body = await parseBody(req)
     if (body instanceof Response) return body
 
-    const patch: Record<string, unknown> = {}
-    if (typeof body.date === 'string') patch.date = body.date
-    if ('end_date' in body) patch.end_date = typeof body.end_date === 'string' ? body.end_date : null
-    if ('event_name' in body) patch.event_name = typeof body.event_name === 'string' ? body.event_name : null
-    if (typeof body.extra_adults === 'number') patch.extra_adults = Math.max(0, body.extra_adults)
-    if (typeof body.extra_children === 'number') patch.extra_children = Math.max(0, body.extra_children)
-    if (typeof body.extra_babies === 'number') patch.extra_babies = Math.max(0, body.extra_babies)
+    const document: ContentPatch<'day_contexts'> = {}
+    const date = typeof body.date === 'string' ? body.date : undefined
+    const end_date = 'end_date' in body ? (typeof body.end_date === 'string' ? body.end_date : null) : undefined
+    if ('event_name' in body) document.event_name = typeof body.event_name === 'string' ? body.event_name : null
+    if (typeof body.extra_adults === 'number') document.extra_adults = Math.max(0, body.extra_adults)
+    if (typeof body.extra_children === 'number') document.extra_children = Math.max(0, body.extra_children)
+    if (typeof body.extra_babies === 'number') document.extra_babies = Math.max(0, body.extra_babies)
 
-    if (Object.keys(patch).length === 0) return err('No fields to update')
+    if (date === undefined && end_date === undefined && Object.keys(document).length === 0) return err('No fields to update')
 
     const { data, error } = await supabase
       .from('day_contexts')
-      .update(patch)
+      .update({ date, end_date, document })
       .eq('id', resourceId)
       .eq('household_id', hid)
-      .select('id, date, end_date, event_name, extra_adults, extra_children, extra_babies, created_at')
+      .select(EVENT_SELECT)
       .single()
 
     if (error) return err(error.message, 500)
@@ -1718,7 +1757,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: plans, error } = await supabase
       .from('meal_plans')
-      .select('id, title, date, meal_plan_ingredients(ingredients(id, name, starred, warning))')
+      .select(`id, title:document->>title, date, meal_plan_ingredients(ingredients(${INGREDIENT_SELECT}))`)
       .eq('household_id', hid)
       .gte('date', from)
       .lte('date', to)

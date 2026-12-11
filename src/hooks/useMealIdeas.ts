@@ -1,11 +1,12 @@
 import { useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
-import type { Database } from '../types/database'
+import type { AppRow, Database, LegacyInsert } from '../types/database'
 import { invalidateAfter, queryKeys } from '../lib/queryKeys'
+import { documentSelect } from '../lib/documentContent'
 
-type MealIdea = Database['public']['Tables']['meal_ideas']['Row']
-type MealIdeaInsert = Database['public']['Tables']['meal_ideas']['Insert']
+type MealIdea = AppRow<'meal_ideas'>
+type MealIdeaInsert = LegacyInsert<'meal_ideas'>
 type Reaction = Database['public']['Tables']['reactions']['Row']
 type ReactionInsert = Database['public']['Tables']['reactions']['Insert']
 
@@ -27,7 +28,7 @@ export function useMealIdeas(
       if (!householdId) return []
       const { data, error } = await supabase
         .from('meal_ideas')
-        .select('*')
+        .select(documentSelect.meal_ideas)
         .eq('household_id', householdId)
         .gte('date', startDate)
         .lte('date', endDate)
@@ -44,11 +45,11 @@ export function useCreateMealIdea() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async (idea: MealIdeaInsert) => {
+    mutationFn: async ({ title, description, ...fields }: MealIdeaInsert) => {
       const { data, error } = await supabase
         .from('meal_ideas')
-        .insert(idea)
-        .select()
+        .insert({ ...fields, document: { title, description } })
+        .select(documentSelect.meal_ideas)
         .single()
 
       if (error) throw error

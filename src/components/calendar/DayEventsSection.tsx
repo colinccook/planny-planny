@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import type { Database } from '../../types/database'
+import type { AppRow } from '../../types/database'
+import type { Household } from '../../lib/portions'
 import { useDeleteDayContext } from '../../hooks/useMealPlans'
 import DayContextForm from './DayContextForm'
 
-type Household = Database['public']['Tables']['households']['Row']
-type DayContext = Database['public']['Tables']['day_contexts']['Row']
+type DayContext = AppRow<'day_contexts'>
 
 interface DayEventsSectionProps {
   date: string

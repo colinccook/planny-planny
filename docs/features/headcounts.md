@@ -1,36 +1,24 @@
 # @Headcounts
 
-Household defaults and per-day adult, child, and visitor counts.
+The calendar shows adults, children and babies for each day, including
+visitors and absences. These counts are planning portions, not a list of
+who ate a meal.
 
-## Why it matters
+1. **Settings → Household settings** sets the manual default counts.
+2. Owners and Members can switch to active diners by category under
+   [People & outcomes](people.md). Adding or archiving a person then updates
+   the default. Turning this setting off restores the manual counts.
+3. On a day, add a visitor or absence. An event spanning multiple days
+   applies those adjustments each day. The displayed count never goes
+   below zero for a category.
+4. The calendar, meal prompt, and connected planning tools use the
+   effective defaults. A connected planner uses `list_events` for
+   adjustments on a particular date.
 
-This capability helps a household plan, decide, or collaborate with less friction. The value is measured by the user journey below: a person can discover the capability, complete the task, and see the result reflected in the shared meal-planning experience.
+Signed-in collaborators receive only the effective counts, not the roster.
+The [People settings screenshot](../screenshots/planning/people.png) shows
+the switch. The [portion resolver](../../src/lib/portions.ts) combines saved
+manual counts with the roster projection.
 
-## User journey
-
-1. Start from the relevant app screen or entry point.
-2. Provide the small amount of information the household needs for this task.
-3. Confirm the action and review the resulting state.
-4. Return later to see the state preserved and, where applicable, synchronised for other household members.
-
-## Screenshots and visual walkthrough
-
-Capture these states at the mobile viewport (390×844) and add the resulting images under `docs/screenshots/headcounts/`:
-
-| State | Suggested filename |
-| --- | --- |
-| Entry point | `01-entry.png` |
-| In-progress or empty state | `02-in-progress.png` |
-| Completed state | `03-complete.png` |
-| Edge case or permission state | `04-edge-case.png` |
-
-The Playwright BDD scenarios are the source of truth for the journey. A scenario can save a snapshot with `await page.screenshot({ path: 'docs/screenshots/headcounts/04-edge-case.png', fullPage: true })`; keep screenshots deterministic and refresh them when the behaviour changes.
-
-## Tests and implementation
-
-- [Search all `@Headcounts` references](https://github.com/colinccook/planny-planny/search?q=@Headcounts&type=code)
-- [Search the feature directory](../features.md)
-
-## Maintenance
-
-Update this page, its screenshots, and the linked scenarios whenever the user journey or value proposition changes.
+[Find `@Headcounts` tests](https://github.com/colinccook/planny-planny/search?q=@Headcounts&type=code)
+and the [visitor/roster integration journey](../../tests/integration/features/settings/people.feature).

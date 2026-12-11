@@ -110,16 +110,17 @@ export default function OAuthConsentPage({
           </div>
           <h1 className="text-xl font-bold text-gray-900">Connect {details.client.name}</h1>
           <p className="mt-2 text-sm text-gray-600">
-            This will let ChatGPT use Planny Planny on your behalf.
+            This will let the connected app use Planny Planny on your behalf.
           </p>
         </div>
 
         <div className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-950">
-          <p className="font-semibold">ChatGPT will be able to:</p>
+          <p className="font-semibold">The connected app will be able to:</p>
           <ul className="mt-2 list-disc space-y-1 pl-5">
-            <li>Read your active household's meals, ideas, events, outcomes and todos</li>
+            <li>Read your active household's meals, ideas, events, meal status and todos</li>
             <li>Create and update plans when you ask it to</li>
             <li>Act only with the access level your household already gives you</li>
+            <li>For Owners and Members, use outcome wording, rough age bands and recent reviews, and tick supported outcomes</li>
             {scopes.map((scope) => (
               <li key={scope}>{SCOPE_LABELS[scope] ?? `Use the ${scope} permission`}</li>
             ))}

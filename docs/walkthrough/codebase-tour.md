@@ -121,7 +121,8 @@ immediately. The websocket is for *everyone else*.
 
 | Task | Start in |
 | --- | --- |
-| Add a column to an existing table | `supabase/migrations/<new-file>.sql` + regenerate `src/types/database.ts` |
+| Add optional document content | `src/lib/documentContent.ts` and the relevant reader/writer; keep unknown keys intact |
+| Change a database invariant or column | `supabase/migrations/<new-file>.sql` + regenerate `src/types/database.generated.ts` |
 | Add a new query | `src/hooks/useFoo.ts` using `queryKeys.foo(...)` |
 | Add a new derived query | Add it to `queryKeys.ts` and to the `INVALIDATIONS` map |
 | Add a new mutation | Same hook file, use `useMutation` + `invalidateAfter` |

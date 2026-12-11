@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
-import type { Database } from '../types/database'
+import type { AppRow } from '../types/database'
 import AccessLevelsLink from '../components/settings/AccessLevelsLink'
 import { SkeletonBlock } from '../components/ui/Skeleton'
 
-type Household = Database['public']['Tables']['households']['Row']
-type MealPlanRow = Database['public']['Tables']['meal_plans']['Row']
-type MealIdeaRow = Database['public']['Tables']['meal_ideas']['Row']
+type Household = Pick<AppRow<'households'>, 'id' | 'name'>
+type MealPlanRow = AppRow<'meal_plans'>
+type MealIdeaRow = AppRow<'meal_ideas'>
 
 // The public page deliberately reads a narrow subset of columns
 // from `meal_plans` and `meal_ideas`. Mirror that here so we don't
@@ -37,7 +37,7 @@ export default function PublicHouseholdPage() {
     const fetchData = async () => {
       const { data: hData, error: hError } = await supabase
         .from('households')
-        .select('*')
+        .select('id, name:document->>name')
         .eq('public_share_token', token)
         .single()
 
@@ -47,12 +47,12 @@ export default function PublicHouseholdPage() {
         return
       }
 
-      setHousehold(hData)
+      setHousehold(hData as Household)
 
       const today = new Date().toISOString().split('T')[0]
       const { data: plans, error: plansError } = await supabase
         .from('meal_plans')
-        .select('id, household_id, date, title, description')
+        .select('id, household_id, date, title:document->>title, description:document->>description')
         .eq('household_id', hData.id)
         .gte('date', today)
         .order('date', { ascending: true })
@@ -69,7 +69,7 @@ export default function PublicHouseholdPage() {
         // Only the columns the public page renders. We deliberately
         // skip `created_by` so the share link never exposes who
         // proposed an idea.
-        .select('id, household_id, title, created_at')
+        .select('id, household_id, title:document->>title, created_at')
         .eq('household_id', hData.id)
         .order('created_at', { ascending: false })
 
@@ -101,13 +101,13 @@ export default function PublicHouseholdPage() {
       }
 
       setMealPlans(
-        (plans ?? []).map((p) => ({
+        ((plans ?? []) as PublicMealPlan[]).map((p) => ({
           ...p,
           reactionCount: counts.get(`meal_plan:${p.id}`) ?? 0,
         })),
       )
       setIdeas(
-        (ideaRows ?? []).map((i) => ({
+        ((ideaRows ?? []) as PublicMealIdea[]).map((i) => ({
           ...i,
           reactionCount: counts.get(`meal_idea:${i.id}`) ?? 0,
         })),

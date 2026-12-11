@@ -1,3 +1,4 @@
+// @Permissions #EndToEndTesting #DatabaseSchemas
 import { expect } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 import { test } from '../../support/fixtures'
@@ -5,6 +6,7 @@ import {
   canEditMeals,
   canManageEvents,
   canManageMembers,
+  canManagePlanning,
   canManageTodos,
   canInviteMembers,
   canProposeIdeas,
@@ -49,7 +51,8 @@ const CAPABILITIES: Record<string, (a: Audience) => boolean> = {
   'see ideas': canSeeIdeas,
   'see vote counts': canSeeVoteCounts,
   'delete household': canDeleteHousehold,
-  'record outcomes': canRecordOutcomes,
+  'record meal status': canRecordOutcomes,
+  'manage people and outcomes': canManagePlanning,
   'use plugin': canUsePlugin,
 }
 

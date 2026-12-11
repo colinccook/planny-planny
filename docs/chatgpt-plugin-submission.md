@@ -21,7 +21,7 @@ Re-run every test and replace bracketed values immediately before submission.
 ### Long description
 
 Planny Planny helps a household plan meals together. Connect your existing
-account to review upcoming meals, todos, ideas, events and meal outcomes, then
+account to review upcoming meals, todos, ideas, events and Meal status, then
 ask ChatGPT to make changes on your behalf. Every request uses your existing
 household access level and is enforced by Postgres Row-Level Security.
 
@@ -34,6 +34,8 @@ household access level and is enforced by Postgres Row-Level Security.
 5. Review and manage visitor or schedule events.
 6. Record whether planned meals happened.
 7. Review ingredients needed for upcoming meals.
+8. For Owners and Members, use private goals through a limited projection,
+   summarise recent support, and add or correct specific meal ticks.
 
 ### Starter prompts
 
@@ -60,9 +62,12 @@ household, so `openWorldHint` is `false`.
 | `copy_meal` | No | No | Creates a copy while preserving the original meal. |
 | `move_meal` | No | Yes | Changes the date of an existing meal-plan record. |
 | `delete_meal` | No | Yes | Permanently deletes a planned meal. |
-| `list_meal_outcomes` | Yes | No | Reads recorded outcomes without changing state. |
-| `record_meal_outcome` | No | Yes | Creates or overwrites the outcome for a meal. |
-| `clear_meal_outcome` | No | Yes | Deletes the recorded outcome for a meal. |
+| `list_meal_outcomes` | Yes | No | Reads Meal status without changing state. |
+| `record_meal_outcome` | No | Yes | Creates or overwrites Meal status. |
+| `clear_meal_outcome` | No | Yes | Deletes Meal status for a meal. |
+| `get_meal_planning_context` | Yes | No | Reads goals, rough age bands, aggregate portions and bounded review history; no roster or birth fields. |
+| `add_meal_goal_ticks` | No | No | Idempotently adds supported goals without replacing manual choices or None applied. |
+| `remove_meal_goal_ticks` | No | Yes | Idempotently removes only named ticks and prevents automatic re-adds. |
 | `list_meal_ideas` | Yes | No | Reads meal ideas without changing state. |
 | `create_meal_idea` | No | No | Creates a new idea without replacing existing data. |
 | `delete_meal_idea` | No | Yes | Permanently deletes a meal idea. |
@@ -89,7 +94,8 @@ Seed deterministic data:
 - one open and one completed todo;
 - one meal idea;
 - one visitor event;
-- one meal with no recorded outcome;
+- one meal with no recorded status, one household goal, and a synthetic
+  person with a personal goal;
 - ingredients attached to upcoming meals.
 
 Never commit the reviewer password or access tokens to this repository.

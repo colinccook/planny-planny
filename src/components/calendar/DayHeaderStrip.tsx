@@ -1,9 +1,9 @@
 import HeaderCountBadge from '../ui/HeaderCountBadge'
 import DayContextBadge from './DayContextBadge'
-import type { Database } from '../../types/database'
+import type { AppRow } from '../../types/database'
+import { effectivePortions, type Household } from '../../lib/portions'
 
-type Household = Database['public']['Tables']['households']['Row']
-type DayContext = Database['public']['Tables']['day_contexts']['Row']
+type DayContext = AppRow<'day_contexts'>
 
 interface DayHeaderStripProps {
   date: string
@@ -29,12 +29,13 @@ export default function DayHeaderStrip({
   todoCount,
   ideaCount,
 }: DayHeaderStripProps) {
+  const { adults, children, babies } = effectivePortions(household)
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <DayContextBadge
-        defaultAdults={household.default_adults}
-        defaultChildren={household.default_children}
-        defaultBabies={household.default_babies}
+        defaultAdults={adults}
+        defaultChildren={children}
+        defaultBabies={babies}
         contexts={contexts}
       />
       {placeholderLabel && (

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { Database } from '../../types/database'
+import type { AppRow } from '../../types/database'
 import {
   useCreateMealIdea,
   useDeleteMealIdea,
@@ -16,7 +16,7 @@ import ReactionButton, {
   type ReactionOption,
 } from '../ui/ReactionButton'
 
-type MealIdea = Database['public']['Tables']['meal_ideas']['Row']
+type MealIdea = AppRow<'meal_ideas'>
 
 const THUMB_OPTIONS: ReactionOption[] = [{ emoji: '👍', label: 'Thumbs up' }]
 

@@ -4,9 +4,9 @@ import type { MealPlanWithIngredients } from '../../hooks/useMealPlans'
 import { useIngredients, useCreateIngredient } from '../../hooks/useIngredients'
 import IngredientTag from '../ingredients/IngredientTag'
 import IngredientSuggestions from '../ingredients/IngredientSuggestions'
-import type { Database } from '../../types/database'
+import type { AppRow } from '../../types/database'
 
-type Ingredient = Database['public']['Tables']['ingredients']['Row']
+type Ingredient = AppRow<'ingredients'>
 
 interface MealPlanFormProps {
   householdId: string

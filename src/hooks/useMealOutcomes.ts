@@ -6,12 +6,13 @@ import {
   type QueryKey,
 } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
-import type { Database } from '../types/database'
+import type { AppRow } from '../types/database'
+import { documentSelect } from '../lib/documentContent'
 import { invalidateAfter, queryKeys } from '../lib/queryKeys'
 import { playSoundIfEnabled } from '../lib/sounds'
 import { useAuth } from './useAuth'
 
-export type MealOutcome = Database['public']['Tables']['meal_outcomes']['Row']
+export type MealOutcome = AppRow<'meal_outcomes'>
 export type MealOutcomeStatus = MealOutcome['status']
 export type MealOutcomeReason = NonNullable<MealOutcome['reason']>
 
@@ -56,7 +57,7 @@ export function useMealOutcomes(
       // outcomes table itself only knows the meal_plan_id.
       const { data, error } = await supabase
         .from('meal_outcomes')
-        .select('*, meal_plans!inner(date)')
+        .select(`${documentSelect.meal_outcomes}, meal_plans!inner(date)`)
         .eq('household_id', householdId)
         .gte('meal_plans.date', startDate)
         .lte('meal_plans.date', endDate)
@@ -118,14 +119,16 @@ export function useUpsertMealOutcome() {
         household_id: householdId,
         status,
         // Mirror the DB CHECK: as_planned must clear reason+note.
-        reason: status === 'as_planned' ? null : (reason ?? null),
-        note: status === 'as_planned' ? null : (note ?? null),
+        document: {
+          reason: status === 'as_planned' ? null : (reason ?? null),
+          note: status === 'as_planned' ? null : (note ?? null),
+        },
         recorded_by: user?.id ?? null,
       }
       const { data, error } = await supabase
         .from('meal_outcomes')
         .upsert(row, { onConflict: 'meal_plan_id' })
-        .select('*')
+        .select(documentSelect.meal_outcomes)
         .single()
       if (error) throw error
       return data as MealOutcome

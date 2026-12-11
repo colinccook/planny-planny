@@ -70,7 +70,8 @@ export const ACCESS_LEVELS: AccessLevelInfo[] = [
       'Add and edit events (visitors etc.)',
       'Propose ideas and vote',
       'Add, edit and tick off todo items (with notes & due dates)',
-      'Record meal outcomes (did it actually happen?)',
+      'Record Meal status (did it actually happen?)',
+      'Manage People, planning outcomes and meal checkboxes, including from connected planners',
       'See who voted',
       'Invite new members',
       'Use the ChatGPT plugin to manage the household',
@@ -82,23 +83,23 @@ export const ACCESS_LEVELS: AccessLevelInfo[] = [
     label: 'Honoured Guest',
     summary: 'Like a member, but can\u2019t invite new people.',
     can: [
-      'See everything',
+      'See the shared meal plan and household activity',
       'Add, move and delete meals',
       'Add and edit events (visitors etc.)',
       'Propose ideas and vote',
       'Add, edit and tick off todo items (with notes & due dates)',
-      'Record meal outcomes (did it actually happen?)',
+      'Record Meal status (did it actually happen?)',
       'See who voted',
       'Use the ChatGPT plugin to manage the household',
     ],
-    cannot: ['Invite new members'],
+    cannot: ['Invite new members', 'View or manage People, planning outcomes or meal checkboxes'],
   },
   {
     key: 'voting_guest',
     label: 'Voting Guest',
     summary: 'Can chime in with a vote, nothing else.',
     can: [
-      'See everything',
+      'See the shared meal plan and household activity',
       'Vote on meals and ideas',
       'See who voted',
     ],
@@ -107,7 +108,8 @@ export const ACCESS_LEVELS: AccessLevelInfo[] = [
       'Add, move or delete meals',
       'Add or edit events',
       'Add, edit or tick off todo items',
-      'Record meal outcomes',
+      'Record Meal status',
+      'View or manage People, planning outcomes or meal checkboxes',
       'Invite new members',
       'Use the ChatGPT plugin',
     ],
@@ -125,7 +127,8 @@ export const ACCESS_LEVELS: AccessLevelInfo[] = [
     cannot: [
       'See events (visitors, schedule changes)',
       'See who voted',
-      'Vote, propose, edit or record outcomes',
+      'Vote, propose, edit meals or record Meal status',
+      'View People, planning outcomes or meal checkboxes',
       'Use the ChatGPT plugin',
     ],
   },
@@ -218,6 +221,10 @@ export function canSeeIdeas(audience: Audience): boolean {
  *  matching one in supabase/migrations/…_meal_outcomes.sql. */
 export function canRecordOutcomes(audience: Audience): boolean {
   return canEditMeals(audience)
+}
+
+export function canManagePlanning(audience: Audience): boolean {
+  return audience === 'owner' || audience === 'member'
 }
 
 /** Owners and members can issue invite links. Honoured guests

@@ -51,6 +51,8 @@ jobs:
           version: 2.119.0
       - name: Start local Supabase
         run: supabase start -x studio,logflare,vector,postgres-meta
+      - name: Verify the populated document migration
+        run: bash scripts/check-document-upgrade.sh --reset-disposable-local-stack
       - name: Run targeted integration BDD
         run: |
           local_stack=$(supabase status -o json)

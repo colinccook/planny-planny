@@ -1,15 +1,16 @@
 import { supabase } from './supabase'
-import type { Database } from '../types/database'
+import type { AppRow } from '../types/database'
+import { documentSelect } from './documentContent'
 
-type MealPlan = Database['public']['Tables']['meal_plans']['Row']
-type MealPlanIngredient = Database['public']['Tables']['meal_plan_ingredients']['Row']
-type Ingredient = Database['public']['Tables']['ingredients']['Row']
+type MealPlan = AppRow<'meal_plans'>
+type MealPlanIngredient = AppRow<'meal_plan_ingredients'>
+type Ingredient = AppRow<'ingredients'>
 
 export type MealPlanWithIngredients = MealPlan & {
   meal_plan_ingredients: (MealPlanIngredient & { ingredients: Ingredient })[]
 }
 
-const mealWithIngredients = '*, meal_plan_ingredients(*, ingredients(*))'
+const mealWithIngredients = `${documentSelect.meal_plans}, meal_plan_ingredients(meal_plan_id, ingredient_id, ingredients(${documentSelect.ingredients}))` as const
 
 export async function fetchMealPlans(
   householdId: string, startDate: string, endDate: string,
@@ -22,7 +23,7 @@ export async function fetchMealPlans(
     .lte('date', endDate)
     .order('created_at', { ascending: true })
   if (error) throw error
-  return data
+  return data as MealPlanWithIngredients[]
 }
 
 export async function fetchMealPlan(householdId: string, id: string): Promise<MealPlanWithIngredients | null> {
@@ -33,7 +34,7 @@ export async function fetchMealPlan(householdId: string, id: string): Promise<Me
     .eq('id', id)
     .maybeSingle()
   if (error) throw error
-  return data
+  return data as MealPlanWithIngredients | null
 }
 
 export async function saveMealPlan(input: {

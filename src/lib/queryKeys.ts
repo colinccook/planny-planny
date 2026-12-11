@@ -34,6 +34,8 @@ export type HouseholdTable =
   | 'households'
   | 'meal_plan_ingredients'
   | 'meal_outcomes'
+  | 'household_portions'
+  | 'planning_signals'
 
 type Hh = string | undefined
 
@@ -84,6 +86,9 @@ export const queryKeys = {
   household: (householdId: Hh): QueryKey => ['household', householdId],
   householdMembers: (householdId: Hh): QueryKey => ['household-members', householdId],
   householdInvites: (householdId: Hh): QueryKey => ['household-invites', householdId],
+  householdPlanning: (householdId: Hh): QueryKey => ['household-planning', householdId],
+  mealGoalReviews: (householdId: Hh, mealIds: readonly string[] = []): QueryKey =>
+    ['meal-goal-reviews', householdId, ...mealIds],
   mealPlanIngredients: (householdId: Hh): QueryKey => [
     'meal-plan-ingredients',
     householdId,
@@ -124,6 +129,8 @@ const INVALIDATIONS: Record<HouseholdTable, (householdId: string) => QueryKey[]>
   day_placeholders: (hh) => [queryKeys.dayPlaceholders(hh)],
   household_members: (hh) => [queryKeys.householdMembers(hh), queryKeys.myHouseholds()],
   households: (hh) => [queryKeys.household(hh), queryKeys.myHouseholds()],
+  household_portions: () => [queryKeys.myHouseholds()],
+  planning_signals: (hh) => [queryKeys.householdPlanning(hh), queryKeys.mealGoalReviews(hh)],
   meal_plan_ingredients: (hh) => [
     queryKeys.mealPlanIngredients(hh), queryKeys.mealPlans(hh), queryKeys.ingredientUsageStats(hh),
   ],

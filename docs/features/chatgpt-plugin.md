@@ -14,7 +14,7 @@ This capability helps a household plan, decide, or collaborate with less frictio
 3. If necessary, confirm a household choice with `switch_household`. The
    selection is shared with the app and other devices; a sole membership
    works automatically without a saved choice.
-4. Plan meals, manage todos, ideas and events, and record outcomes within
+4. Plan meals, manage todos, ideas and events, and record Meal status within
    that household. Existing role checks and RLS still apply.
 5. Ask for inspiration from your own history: "what haven't we eaten for a
    while?", "what are our most common ingredients?" or "suggest meals based
@@ -46,6 +46,28 @@ history batching.
 
 See [Claude household tools and permissions](claude-integration.md#household-tools-and-permissions)
 for the shared tool contracts, role restrictions and explicit-URL override.
+
+## Planning with outcomes
+
+- **`get_meal_planning_context`** (Owner/Member) returns active goal wording,
+  anonymous-to-the-connector diner IDs, approximate age bands, effective
+  portion counts and per-goal counts/last dates. The recent window is 30
+  calendar days through today (UTC), including missed meals; the next 30
+  days are separate. **None applied** counts as reviewed, not as a tick.
+  Blank meals aren't failures. Use `list_events` for date-specific adjustments.
+- **`add_meal_goal_ticks`** accepts a meal ID and outcome IDs with evidence.
+  The assistant can do this while planning or logging a meal, or when asked
+  to review meals. It should leave uncertain or contradictory goals unticked
+  and tell you exactly what changed. It cannot replace a manual choice,
+  infer **None applied**, or change Meal status through this tool.
+- **`remove_meal_goal_ticks`** accepts a meal ID and only the outcome IDs to
+  remove, e.g. “Remove the vegetarian tick from the beef stew.” The
+  correction stays off during future automatic reviews. You can also
+  correct it in the [meal's Outcomes tray](meal-outcomes.md).
+
+Connected planners with an eligible role get this projection by default,
+not the private roster or raw birth fields. Goal text is shared as written.
+There is no background job reviewing meals. See [DR-026](../drs/dr-026-private-meal-planning.md).
 
 ## Screenshots and visual walkthrough
 

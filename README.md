@@ -31,12 +31,15 @@ database* by RLS policies, not in the UI. → [docs/permissions.md](docs/permiss
 
 - **🗓️ [Perpetual calendar](docs/features/meal-calendar.md).** A mobile-first, swipeable scrolling calendar
   of meals with day themes ("Oily Fish Monday") and per-day headcounts
-    (adults, children, visitors). A move keeps the meal's ingredients,
-    reactions and recorded outcome.
+  (adults, children, babies and visitors). Moving a meal keeps its ingredients,
+  reactions, Meal status and outcome ticks; copying starts a fresh review.
 - **🥕 [Ingredient tracking](docs/features/ingredients.md).** Tag meals with ingredients, star favourites
   to encourage variety, and get overuse warnings (hello, chicken!).
 - **👨‍👩‍👧 [Households](docs/features/households.md).** Invite family by email; users can belong to several
   households, and every household's data is fully isolated.
+- **👥 [People](docs/features/people.md).** Plan for diners without inviting
+  them. Add an optional birth year and month, opt into People-based headcounts,
+  and set goals for the household or an individual.
 - **💡 [Ideas, reactions & todos](docs/features/reactions.md).** Lightweight meal ideas per day, 👍
   reactions, and a shared todo list ("buy milk") with reminders.
 - **🪄 [AI meal suggestions](docs/features/ai-meal-suggestions.md).** A magic-wand prompt builder, plus a
@@ -51,9 +54,12 @@ database* by RLS policies, not in the UI. → [docs/permissions.md](docs/permiss
   a sole household works without any manual selection. Ask it *"what haven't
   we eaten for a while?"* or *"what are our most-used ingredients?"* — compact
   per-dish and per-ingredient history tools let it reason over a whole year
-  of meals without drowning in rows.
-- **🌱 [Outcomes](docs/features/meal-outcomes.md).** Record whether the planned meal actually got cooked and
-  eaten, so the household learns over time. → [docs/outcomes.md](docs/outcomes.md)
+  of meals without drowning in rows. Owner/Member connections can use recent
+  goal history and add outcome ticks they explain and you can correct.
+- **🌱 [Meal status and outcomes](docs/features/meal-outcomes.md).** Mark what
+  got cooked and eaten, or why it didn't. Separately, tick the personal or
+  household outcomes supported by any meal or plan. Reviews are optional,
+  and the success counter still measures meals that happened.
 
 ## 🤖 100% vibe coded — here's why that's safe
 
@@ -69,12 +75,14 @@ not luck:
   and `src/hooks/`, with test names that describe behaviour, never
   implementation — refactors don't force renames.
 - **CI gates everything:** unit tests, lint, type-checking and focused
-  Supabase integration smoke on PRs. The full `main` pipeline still gates
-  deploy. → [dr-023](docs/drs/dr-023-premerge-smoke-checks.md)
+  Supabase integration smoke on PRs, including a populated database upgrade.
+  The full `main` pipeline still gates deploy. → [dr-027](docs/drs/dr-027-populated-upgrade-check.md)
 - **Continuous delivery:** every green push to `main` auto-deploys
   migrations, Edge Functions and the static frontend. → [docs/deployment.md](docs/deployment.md)
-- **The schema can't drift:** append-only SQL migrations, RLS on every
-  table, and TypeScript types generated straight from the database.
+- **Flexible content, enforced boundaries:** versioned JSONB keeps optional
+  content easy to evolve, while Postgres still enforces identities,
+  relationships, and access. Migrations are append-only and schema types
+  are generated from the database. → [dr-025](docs/drs/dr-025-document-content.md)
 - **TypeScript strict mode, no `any`** — the compiler is a reviewer too.
 - **Decisions are written down:** every architectural choice is an
   append-only decision record with alternatives and trade-offs, indexed in
@@ -110,8 +118,10 @@ npm run dev               # start the app → http://localhost:5173
 ```
 
 `supabase start` applies every migration in `supabase/migrations/` on
-first boot. When migrations change, re-apply them with
-`npx supabase db reset`.
+first boot. On an existing local stack, `npx supabase migration up --local`
+applies pending migrations without resetting data. The [populated upgrade
+rehearsal](docs/deployment.md#document-rollout-and-rollback) requires a
+disposable local stack.
 
 Run the tests:
 
