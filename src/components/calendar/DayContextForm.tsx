@@ -4,11 +4,11 @@ import {
   useUpdateDayContext,
   useDeleteDayContext,
 } from '../../hooks/useMealPlans'
-import type { Database } from '../../types/database'
+import type { AppRow } from '../../types/database'
+import { effectivePortions, type Household } from '../../lib/portions'
 import NumberStepper from '../ui/NumberStepper'
 
-type DayContext = Database['public']['Tables']['day_contexts']['Row']
-type Household = Database['public']['Tables']['households']['Row']
+type DayContext = AppRow<'day_contexts'>
 
 interface DayContextFormProps {
   householdId: string
@@ -36,6 +36,7 @@ export default function DayContextForm({
   const deleteCtx = useDeleteDayContext()
 
   const isPending = createCtx.isPending || updateCtx.isPending || deleteCtx.isPending
+  const { adults, children, babies } = effectivePortions(household)
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
@@ -112,7 +113,7 @@ export default function DayContextForm({
             id="extra-adults"
             label="Extra adults"
             value={extraAdults}
-            min={-household.default_adults}
+            min={-adults}
             max={99}
             onChange={setExtraAdults}
           />
@@ -120,7 +121,7 @@ export default function DayContextForm({
             id="extra-children"
             label="Extra children"
             value={extraChildren}
-            min={-household.default_children}
+            min={-children}
             max={99}
             onChange={setExtraChildren}
           />
@@ -128,7 +129,7 @@ export default function DayContextForm({
             id="extra-babies"
             label="Extra babies"
             value={extraBabies}
-            min={-household.default_babies}
+            min={-babies}
             max={99}
             onChange={setExtraBabies}
           />

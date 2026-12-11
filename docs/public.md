@@ -80,7 +80,7 @@ page load.
   `refresh_public_stat`, which runs SECURITY DEFINER.
 - Primary key on `key` → constant-time reads.
 
-## 2. Public household share links (`/public/:token`)
+## 2. Public household share links (`/shared/:token`)
 
 **Code:** [`src/pages/PublicHouseholdPage.tsx`](../src/pages/PublicHouseholdPage.tsx),
 RLS in [`supabase/migrations/20260402000005_rls_policies.sql`](../supabase/migrations/20260402000005_rls_policies.sql),
@@ -95,11 +95,11 @@ token URL can view a read-only slice of that household.
 
 | Table            | Columns the page selects                                        | RLS predicate                                                |
 |------------------|-----------------------------------------------------------------|--------------------------------------------------------------|
-| `households`     | full row (including `name`, `default_adults`, etc.)             | `public_share_token is not null`                             |
+| `households`     | `id` and `name` projected from the document                    | `public_share_token is not null`                             |
 | `meal_plans`     | `id, household_id, date, title, description`                    | parent household has `public_share_token is not null`        |
 | `meal_ideas`     | `id, household_id, title, created_at` (deliberately **not** `created_by`) | parent household has `public_share_token is not null` |
-| `reactions`      | `id, household_id, target_type, target_id`                      | parent household has `public_share_token is not null`        |
-| `meal_outcomes`  | `id, meal_plan_id, household_id, status, reason, note`          | parent household has `public_share_token is not null`        |
+| `reactions`      | `target_type, target_id`                                       | parent household has `public_share_token is not null`        |
+| `meal_outcomes`  | not selected by the page; legacy Meal status has its existing read policy | parent household has `public_share_token is not null` |
 
 ### Countermeasures
 
@@ -121,10 +121,10 @@ token URL can view a read-only slice of that household.
 - **Column whitelisting at the client.** Even though RLS would let an
   anon viewer read additional columns from `meal_ideas` /
   `meal_plans`, the page deliberately selects a narrow subset
-  (notably skipping `meal_ideas.created_by` so a share link never
-  exposes who proposed an idea). If new columns are added to these
-  tables that contain PII, **audit `PublicHouseholdPage.tsx`** to
-  ensure the public projection still excludes them.
+  (notably skipping `meal_ideas.created_by`). A narrow client select is
+  not a database access boundary: **do not add private columns or
+  document keys to publicly readable rows.** Store them under an
+  independently enforced policy.
 - **Opt-in.** A household has no `public_share_token` by default;
   enabling sharing is an explicit toggle in Settings, and disabling it
   rotates the token (so old URLs stop working).
@@ -158,6 +158,9 @@ back:
 - `todo_items`, `day_contexts`, `day_placeholders`
 - `meal_outcomes` writes (gated by `can_record_outcomes()`; see
   [`docs/permissions.md`](./permissions.md))
+- People, birth fields, outcome definitions, reviews and planning signals.
+  These do not live in the public household or meal documents. The
+  `household_portions` aggregate is also limited to signed-in collaborators.
 
 Auth itself (`/auth/v1/*`) is the one other unauthenticated surface,
 but that's Supabase Auth's responsibility, not ours.

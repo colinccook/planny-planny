@@ -14,9 +14,9 @@ If you only read one section, read [Adding a new capability](#adding-a-new-capab
 | Key              | Label            | Audience                                                         |
 | ---------------- | ---------------- | ---------------------------------------------------------------- |
 | `owner`          | Owner            | The user who created the household, or anyone they promote.      |
-| `member`         | Member           | A trusted family member with full edit rights.                   |
-| `honoured_guest` | Honoured Guest   | Like a member, but **cannot invite** new people.                 |
-| `voting_guest`   | Voting Guest     | Sees everything, can **vote only**.                              |
+| `member`         | Member           | A trusted collaborator who can plan meals and manage People and Outcomes. |
+| `honoured_guest` | Honoured Guest   | Can edit shared plans, but cannot invite or see People and Outcomes. |
+| `voting_guest`   | Voting Guest     | Sees shared plans and can vote; no private planning details.      |
 | `public`         | Public Link      | Anonymous viewer of a public share link — meals + ideas + votes. |
 
 The capability matrix:
@@ -33,6 +33,8 @@ The capability matrix:
 | Add / move meals        |  ✅   |   ✅   |       ✅       |      ❌      |   ❌   |
 | Add / edit events       |  ✅   |   ✅   |       ✅       |      ❌      |   ❌   |
 | Manage todo items       |  ✅   |   ✅   |       ✅       |      ❌      |   ❌   |
+| Record Meal status      |  ✅   |   ✅   |       ✅       |      ❌      |   ❌   |
+| Manage People, outcomes and reviews | ✅ | ✅ |    ❌       |      ❌      |   ❌   |
 | Invite people           |  ✅   |   ✅   |       ❌       |      ❌      |   ❌   |
 | Remove members / change roles | ✅ | ❌  |       ❌       |      ❌      |   ❌   |
 
@@ -66,7 +68,8 @@ The module is the **single source of truth**. It exports:
 | Predicate           | True for                                              |
 | ------------------- | ----------------------------------------------------- |
 | `canEditMeals`      | owner / member / honoured_guest                       |
-| `canRecordOutcomes` | same as `canEditMeals` — gates [outcomes](outcomes.md) |
+| `canRecordOutcomes` | same as `canEditMeals` — gates legacy [Meal status](outcomes.md#meal-status-and-the-success-counter) |
+| `canManagePlanning` | owner / member only — gates [People and Outcomes](features/people.md) |
 | `canManageEvents`   | same as `canEditMeals`                                |
 | `canProposeIdeas`   | same as `canEditMeals`                                |
 | `canVote`           | every signed-in role                                  |
@@ -81,10 +84,9 @@ The module is the **single source of truth**. It exports:
 
 MCP household discovery lists only the signed-in user's memberships, including
 voting-guest memberships so their restriction is visible. Selecting a household
-through `switch_household`, and all household planning tools, require
-`canUsePlugin` for the target household. Public share links do not grant MCP
-access. These operations reuse the existing membership/profile RLS policies;
-they do not grant any new household data permissions.
+through `switch_household` and using the ordinary connector tools requires
+`canUsePlugin`. The additional outcome context and tick tools require
+`canManagePlanning` as well. Public links do not grant MCP access.
 
 ### Rules of the road
 
@@ -151,6 +153,16 @@ Migrations to know about:
   `household_invites`, a trigger that consumes an invite when the matching
   user joins, and the **last-owner safeguard** trigger that prevents the
   final owner of a household from being removed.
+- [`20261211000002_household_planning.sql`](../supabase/migrations/20261211000002_household_planning.sql)
+  — keeps roster and review documents in `app_private`. Scoped RPCs check
+  roles and session provenance before first-party reads or edits. Native OAuth
+  and legacy sessions receive a limited planning projection and scoped tick
+  actions, not the raw documents. Older first-party sessions need a fresh
+  sign-in for these new features only.
+
+Realtime uses an opaque `planning_signals` row readable only by first-party
+Owners and Members. Signed-in collaborators may still see aggregate portions
+used by the calendar; there is no public roster or review payload.
 
 ### Per-email invites
 
@@ -185,7 +197,7 @@ When you build a new feature:
 3. **Update `ACCESS_LEVELS`** so the explainer tray shows the new rule under
    the right `can:` / `cannot:` list.
 4. **Add a row per role** to
-   `tests/features/permissions/role-capability-matrix.feature`. The
+   `tests/component/features/permissions/role-capability-matrix.feature`. The
    matrix is the canonical BDD spec — every predicate is tested for every
    role.
 5. **Mirror the rule in RLS** with a new migration in

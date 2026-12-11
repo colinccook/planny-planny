@@ -1,5 +1,9 @@
 # !SettingsPage
 
+Owners and Members see [People & outcomes](household-planning-settings.md)
+for the roster, household goals and review settings. Connected apps
+discloses the limited planning information eligible connectors can read.
+
 Reusable UI documentation for **!SettingsPage**.
 
 ## Purpose and value
@@ -8,7 +12,7 @@ This component packages a repeatable piece of the Planny Planny interface so use
 
 ## Source and lookup
 
-- [Authoritative source: `SettingsPage.tsx`](../src/pages/SettingsPage.tsx)
+- [Authoritative source: `SettingsPage.tsx`](../../src/pages/SettingsPage.tsx)
 - [Search all `!SettingsPage` references](https://github.com/colinccook/planny-planny/search?q=!SettingsPage&type=code)
 - [Find tests that render or drive it](https://github.com/colinccook/planny-planny/search?q=!SettingsPage+repo%3Acolinccook%2Fplanny-planny&type=code)
 - [Canonical !UiComponents index](../ui-components.md)

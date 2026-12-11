@@ -1,5 +1,9 @@
 # !HouseholdSettings
 
+This card edits **manual** headcounts. When [People-based
+headcounts](household-planning-settings.md) are enabled, manual counts are
+retained for when that setting is turned off.
+
 Reusable UI documentation for **!HouseholdSettings**.
 
 ## Purpose and value
@@ -8,7 +12,7 @@ This component packages a repeatable piece of the Planny Planny interface so use
 
 ## Source and lookup
 
-- [Authoritative source: `HouseholdSettings.tsx`](../src/components/settings/HouseholdSettings.tsx)
+- [Authoritative source: `HouseholdSettings.tsx`](../../src/components/settings/HouseholdSettings.tsx)
 - [Search all `!HouseholdSettings` references](https://github.com/colinccook/planny-planny/search?q=!HouseholdSettings&type=code)
 - [Find tests that render or drive it](https://github.com/colinccook/planny-planny/search?q=!HouseholdSettings+repo%3Acolinccook%2Fplanny-planny&type=code)
 - [Canonical !UiComponents index](../ui-components.md)

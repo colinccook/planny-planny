@@ -48,11 +48,13 @@ export default function HouseholdSettings() {
       const { error: updateError } = await supabase
         .from('households')
         .update({
-          name: name.trim(),
-          alias: alias.trim() || null,
-          default_adults: defaultAdults,
-          default_children: defaultChildren,
-          default_babies: defaultBabies,
+          document: {
+            name: name.trim(),
+            alias: alias.trim() || null,
+            default_adults: defaultAdults,
+            default_children: defaultChildren,
+            default_babies: defaultBabies,
+          },
         })
         .eq('id', currentHousehold.id)
 
@@ -109,6 +111,9 @@ export default function HouseholdSettings() {
             />
           </div>
 
+          {currentHousehold.household_portions?.adults != null && (
+            <p className="text-sm text-gray-600">These manual defaults are kept for when counts from People are off.</p>
+          )}
           <div className="grid grid-cols-3 gap-3">
             <NumberStepper
               id="settings-adults"

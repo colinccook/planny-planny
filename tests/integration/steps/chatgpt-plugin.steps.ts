@@ -18,9 +18,10 @@ import { expect, type Page } from '@playwright/test'
 import { createBdd } from 'playwright-bdd'
 import { test, type SessionHandle } from '../../support/fixtures'
 import { createClient } from '@supabase/supabase-js'
-import { createHash, randomBytes } from 'node:crypto'
+import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { getAdminClient } from '../../support/supabaseAdmin'
 import type { Role } from '../../../src/lib/permissions'
+import type { Database } from '../../../src/types/database'
 
 const { Given, When, Then } = createBdd(test)
 
@@ -793,6 +794,129 @@ When(
     })
   },
 )
+
+function planningRest(accessToken: string) {
+  return createClient<Database>(SUPABASE_URL, SUPABASE_ANON_KEY, { accessToken: async () => accessToken })
+}
+
+Then('a connected planner can use outcome history and correct only its selected ticks', async ({ page, session }) => {
+  const { householdId, jwt } = world
+  if (!householdId || !jwt) throw new Error('No signed-in connector household')
+  const client = planningRest(jwt)
+  const diner = randomUUID()
+  const planAhead = randomUUID()
+  const variety = randomUUID()
+  const planning = await client.rpc('save_household_planning', {
+    p_household_id: householdId, p_revision: 0,
+    p_document: {
+      version: 1, encourage: true, roster_counts: true,
+      diners: [{ id: diner, name: 'Private diner name', category: 'child', birth_year: new Date().getUTCFullYear() - 6, birth_month: 3, archived: false }],
+      outcomes: [
+        { id: planAhead, title: 'Plan ahead', detail: 'Use a single shop', diner_id: null, archived: false },
+        { id: variety, title: 'Try more vegetables', detail: null, diner_id: diner, archived: false },
+      ],
+    },
+  })
+  expect(planning.error).toBeNull()
+  const today = new Date()
+  const dateAt = (offset: number) => new Date(today.getTime() + offset * 86_400_000).toISOString().slice(0, 10)
+  const baseMeals = [-30, -29, -1, 0, 1, 30, 31].map((offset) => ({
+    id: randomUUID(), household_id: householdId, date: dateAt(offset), document: { title: `Batch soup ${offset}` },
+  }))
+  const editedMeal = { id: randomUUID(), household_id: householdId, date: dateAt(0), document: { title: 'Roast carrots' } }
+  const admin = getAdminClient()
+  expect((await admin.from('meal_plans').insert([...baseMeals, editedMeal])).error).toBeNull()
+  expect((await admin.from('meal_outcomes').insert({
+    household_id: householdId, meal_plan_id: baseMeals[3].id, status: 'did_not_happen', reason: 'ate_out',
+  })).error).toBeNull()
+  for (const [i, meal] of baseMeals.entries()) {
+    expect((await client.rpc('change_meal_goal_review', {
+      p_household_id: householdId, p_meal_id: meal.id, p_action: 'app', p_revision: 0,
+      p_outcome_ids: i === 2 ? [] : [planAhead], p_none_applied: i === 2,
+    })).error).toBeNull()
+  }
+  const loadReview = () => client.rpc('get_meal_goal_reviews', {
+    p_household_id: householdId, p_meal_ids: [editedMeal.id],
+  })
+  expect((await client.rpc('change_meal_goal_review', {
+    p_household_id: householdId, p_meal_id: editedMeal.id, p_action: 'app', p_revision: 0, p_outcome_ids: [variety],
+  })).error).toBeNull()
+
+  await authorizeCurrentMcp(page, session, async (token) => {
+    const delegated = planningRest(token)
+    const restrictedReads = await Promise.all([
+      delegated.rpc('get_household_planning', { p_household_id: householdId }),
+      delegated.rpc('get_meal_goal_reviews', { p_household_id: householdId, p_meal_ids: [editedMeal.id] }),
+    ])
+    for (const { error } of restrictedReads) expect(error).toMatchObject({ code: '42501' })
+    expect((await delegated.from('planning_signals').select('id').eq('household_id', householdId)).data).toEqual([])
+
+    const response = await callCurrentMcpTool(token, 'get_meal_planning_context', {})
+    expect(response, JSON.stringify(response)).toHaveProperty('result.structuredContent')
+    const context = currentStructuredContent(response)
+    expect(context).toMatchObject({
+      from: dateAt(-29), through: dateAt(0), future_through: dateAt(30), reviewed_meals: 4, future_reviewed_meals: 2,
+      headcounts: { adults: 0, children: 1, babies: 0 },
+    })
+    expect(context.diners).toEqual([{ id: diner, category: 'child', age: 'about 5-11 years' }])
+    expect(context.outcomes).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: planAhead, tick_count: 2, last_tick_date: dateAt(0), future_tick_count: 2, next_tick_date: dateAt(1) }),
+    ]))
+    expect(JSON.stringify(response)).toContain('Use a single shop')
+    expect(JSON.stringify(response)).not.toMatch(/Private diner name|birth_year|birth_month/)
+    expect((await loadReview()).data).toEqual([{ meal_id: editedMeal.id, revision: 1, ticks: { [variety]: 'app' }, none_applied: false }])
+
+    const args = { meal_id: editedMeal.id, outcomes: [{ outcome_id: planAhead, evidence: 'Ingredients bought in advance' }] }
+    const add = async (meal_id = editedMeal.id) =>
+      currentStructuredContent(await callCurrentMcpTool(token, 'add_meal_goal_ticks', { ...args, meal_id }))
+    const result = await add()
+    expect(result).toMatchObject({ meal_id: editedMeal.id, added: [{ id: planAhead, title: 'Plan ahead', diner_id: null }], removed: [] })
+    expect((await loadReview()).data).toEqual([
+      { meal_id: editedMeal.id, revision: 2, ticks: { [variety]: 'app', [planAhead]: 'mcp' }, none_applied: false },
+    ])
+    expect(await add()).toMatchObject({ added: [], removed: [] })
+    expect(await add(baseMeals[2].id)).toMatchObject({ added: [], none_applied: true })
+
+    const removal = await callCurrentMcpTool(token, 'remove_meal_goal_ticks', { meal_id: editedMeal.id, outcome_ids: [planAhead] })
+    expect(currentStructuredContent(removal)).toMatchObject({
+      added: [], removed: [{ id: planAhead, title: 'Plan ahead', diner_id: null }], none_applied: false,
+    })
+    expect(JSON.stringify(removal)).toContain('Plan ahead')
+    expect(await add()).toMatchObject({ added: [], removed: [] })
+    expect((await loadReview()).data).toEqual([{ meal_id: editedMeal.id, revision: 3, ticks: { [variety]: 'app' }, none_applied: false }])
+  })
+  expect(world.lastTokenResponse?.ok).toBe(true)
+})
+
+Then('legacy grants retain ordinary access without access to the private roster', async ({ session }) => {
+  const { householdId, jwt } = world
+  const user = session.authedUser
+  if (!householdId || !jwt || !user) throw new Error('No signed-in connector household')
+  const grant = async (body: Record<string, string>) => {
+    const response = await fetch(`${AUTH_FUNCTION_URL}/token`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    })
+    const { access_token, refresh_token, error } = await readBody(response)
+    expect(response.ok, `Legacy grant ${body.grant_type}: HTTP ${response.status} ${typeof error === 'string' ? error : ''}`).toBe(true)
+    if (typeof access_token !== 'string' || typeof refresh_token !== 'string') throw new Error('Missing legacy tokens')
+    return { access_token, refresh_token }
+  }
+  const login = { grant_type: 'password', email: user.email, password: user.password }
+  const first = await grant(login)
+  const second = await grant(login)
+  const refreshed = await grant({ grant_type: 'refresh_token', refresh_token: second.refresh_token })
+  for (const credentials of [first, refreshed]) {
+    const client = planningRest(credentials.access_token)
+    expect((await client.from('households').select('id').eq('id', householdId).single()).data).toEqual({ id: householdId })
+    expect((await client.rpc('get_household_planning', { p_household_id: householdId })).error).toMatchObject({ code: '42501' })
+  }
+  expect((await planningRest(jwt).rpc('get_household_planning', { p_household_id: householdId })).error).toBeNull()
+})
+
+Then('the MCP result reports that People and Outcomes are restricted to Owners and Members', async () => {
+  expect(world.lastMcpBody).toMatchObject({ result: { isError: true } })
+  expect(JSON.stringify(world.lastMcpBody)).toContain('Only household Owners and Members')
+})
 
 Given('I have a second connector household as a {string}', async ({ session }, role: Role) => {
   await session.signInAs([

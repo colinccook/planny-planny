@@ -14,6 +14,7 @@ import TodoFormPage from './pages/TodoFormPage'
 import IngredientsPage from './pages/IngredientsPage'
 import StoreCupboardPage from './pages/StoreCupboardPage'
 import SettingsPage from './pages/SettingsPage'
+import DinerPlanningPage from './pages/DinerPlanningPage'
 import JoinInvitePage from './pages/JoinInvitePage'
 import PublicHouseholdPage from './pages/PublicHouseholdPage'
 import OAuthConsentPage from './pages/OAuthConsentPage'
@@ -49,6 +50,7 @@ function App() {
                     <Route path="/ingredients" element={<IngredientsPage />} />
                     <Route path="/store-cupboard" element={<StoreCupboardPage />} />
                     <Route path="/settings" element={<SettingsPage />} />
+                    <Route path="/settings/people/:dinerId" element={<DinerPlanningPage />} />
                     <Route path="*" element={<Navigate to="/calendar" replace />} />
                   </Routes>
                 </AppShell>

@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
-import type { Database } from '../types/database'
+import type { AppRow, Database, LegacyInsert } from '../types/database'
+import { documentSelect } from '../lib/documentContent'
 import { invalidateAfter, queryKeys } from '../lib/queryKeys'
 import {
   fetchMealPlans,
@@ -10,10 +11,10 @@ import {
   type MealPlanWithIngredients,
 } from '../lib/mealPlans'
 
-type DayContext = Database['public']['Tables']['day_contexts']['Row']
-type DayContextInsert = Database['public']['Tables']['day_contexts']['Insert']
-type DayContextUpdate = Database['public']['Tables']['day_contexts']['Update']
-type DayPlaceholder = Database['public']['Tables']['day_placeholders']['Row']
+type DayContext = AppRow<'day_contexts'>
+type DayContextInsert = LegacyInsert<'day_contexts'>
+type DayContextUpdate = Omit<Database['public']['Tables']['day_contexts']['Update'], 'document'>
+type DayPlaceholder = AppRow<'day_placeholders'>
 
 export type { MealPlanWithIngredients } from '../lib/mealPlans'
 
@@ -116,7 +117,7 @@ export function useDayContexts(
       //   date <= endDate AND (end_date >= startDate OR (end_date IS NULL AND date >= startDate))
       const { data, error } = await supabase
         .from('day_contexts')
-        .select('*')
+        .select(documentSelect.day_contexts)
         .eq('household_id', householdId)
         .lte('date', endDate)
         .or(`end_date.gte.${startDate},and(end_date.is.null,date.gte.${startDate})`)
@@ -133,11 +134,11 @@ export function useCreateDayContext() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async (ctx: DayContextInsert) => {
+    mutationFn: async ({ event_name, extra_adults, extra_children, extra_babies, ...fields }: DayContextInsert) => {
       const { data, error } = await supabase
         .from('day_contexts')
-        .insert(ctx)
-        .select()
+        .insert({ ...fields, document: { event_name, extra_adults, extra_children, extra_babies } })
+        .select(documentSelect.day_contexts)
         .single()
 
       if (error) throw error
@@ -156,13 +157,18 @@ export function useUpdateDayContext() {
     mutationFn: async ({
       id,
       householdId,
+      event_name,
+      extra_adults,
+      extra_children,
+      extra_babies,
       ...updates
     }: DayContextUpdate & { id: string; householdId: string }) => {
       const { data, error } = await supabase
         .from('day_contexts')
-        .update(updates)
+        .update({ ...updates, document: { event_name, extra_adults, extra_children, extra_babies } })
         .eq('id', id)
-        .select()
+        .eq('household_id', householdId)
+        .select(documentSelect.day_contexts)
         .single()
 
       if (error) throw error
@@ -204,7 +210,7 @@ export function useDayPlaceholders(householdId: string | undefined) {
       if (!householdId) return []
       const { data, error } = await supabase
         .from('day_placeholders')
-        .select('*')
+        .select(documentSelect.day_placeholders)
         .eq('household_id', householdId)
 
       if (error) throw error

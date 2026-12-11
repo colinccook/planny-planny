@@ -130,17 +130,23 @@ so a broken harness fails fast without paying the Supabase boot cost:
 
 Pull requests run Vitest, lint, type-checking, and `@pr-smoke` integration
 scenarios via [`.github/workflows/pr-tests.yml`](../../.github/workflows/pr-tests.yml).
-This workflow only uses a local Supabase stack and never deploys.
+Before the smoke tests, that workflow
+[rehearses the populated document upgrade](../drs/dr-027-populated-upgrade-check.md)
+and checks compatibility with old clients. It uses synthetic data in a
+local Supabase stack and never deploys.
 
 You can reproduce CI locally:
 
 ```bash
 npm run test:component                      # no Supabase needed
-npx supabase start && npx supabase db reset # once, when migrations change
+npx supabase start                          # use a disposable local stack
 npm run test:integration                    # full integration suite
 npm run test:integration -- --grep @pr-smoke  # the pull-request smoke subset
 npm run test:e2e                            # both, end to end
 ```
+
+For the destructive local upgrade rehearsal and its safety check, follow
+the [deployment instructions](../deployment.md#document-rollout-and-rollback).
 
 ---
 
@@ -301,8 +307,9 @@ The full process when adding a new feature:
      `page.getByTestId`, etc.
    - For a component harness: follow the pattern in
      [`reaction-button.steps.ts`](../../tests/component/steps/reaction-button.steps.ts).
-4. **If the feature touches data**, add a `supabase/migrations/*.sql`
-   migration so CI's `db reset` exercises it.
+4. **If the feature changes the SQL schema or invariants**, add a
+   `supabase/migrations/*.sql` migration so a fresh CI stack exercises it.
+   Optional compatible document keys need no DDL; see [DR-025](../drs/dr-025-document-content.md).
 5. **If the feature touches permissions**, add a row per role to
    [`role-capability-matrix.feature`](../../tests/component/features/permissions/role-capability-matrix.feature)
    and a predicate in [`src/lib/permissions.ts`](../../src/lib/permissions.ts) —
@@ -311,13 +318,13 @@ The full process when adding a new feature:
    ```bash
    npm run test:component         # fast, no Supabase
    npx supabase start             # once per machine
-   npx supabase db reset          # whenever migrations change
+   npx supabase migration up --local # apply pending migrations
    npm run test:integration       # real-app suite
    npm run test:e2e               # both
    npm run test:e2e:ui            # interactive Playwright UI mode
    ```
-7. **CI is the source of truth.** Watch the PR's `component-tests` and
-   `test` jobs; if either is red, download the `playwright-report`
+7. **CI is the source of truth.** Watch the PR's `integration-smoke` and
+   `unit-tests` jobs; if smoke fails, download the `playwright-report-pr-smoke`
    artifact for traces and screenshots.
 
 ### A note on shared step phrases

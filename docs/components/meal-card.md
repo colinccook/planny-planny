@@ -1,5 +1,9 @@
 # !MealCard
 
+The older status control and the optional [Outcomes](meal-goal-tray.md)
+control are independent. The latter can appear on future or missed meals
+for an Owner or Member, and distinguishes blank, ticks and **None applied**.
+
 Reusable UI documentation for **!MealCard**.
 
 ## Purpose and value
@@ -8,7 +12,7 @@ This component packages a repeatable piece of the Planny Planny interface so use
 
 ## Source and lookup
 
-- [Authoritative source: `MealCard.tsx`](../src/components/calendar/MealCard.tsx)
+- [Authoritative source: `MealCard.tsx`](../../src/components/calendar/MealCard.tsx)
 - [Search all `!MealCard` references](https://github.com/colinccook/planny-planny/search?q=!MealCard&type=code)
 - [Find tests that render or drive it](https://github.com/colinccook/planny-planny/search?q=!MealCard+repo%3Acolinccook%2Fplanny-planny&type=code)
 - [Canonical !UiComponents index](../ui-components.md)

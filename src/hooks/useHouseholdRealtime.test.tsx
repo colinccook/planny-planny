@@ -10,18 +10,21 @@ const instances: {
   subscribe: ReturnType<typeof vi.fn>
   unsubscribe: ReturnType<typeof vi.fn>
   householdId: string | null
+  includesPlanning: boolean
 }[] = []
 
 vi.mock('../lib/realtime', () => {
   class FakeManager {
-    subscribe = vi.fn((id: string) => {
+    subscribe = vi.fn((id: string, includePlanning: boolean) => {
       this.householdId = id
+      this.includesPlanning = includePlanning
     })
     unsubscribe = vi.fn(() => {
       this.householdId = null
     })
     setEventListener = vi.fn()
     householdId: string | null = null
+    includesPlanning = false
     constructor() {
       instances.push(this)
     }
@@ -51,7 +54,7 @@ describe('useHouseholdRealtime', () => {
     })
 
     expect(instances).toHaveLength(1)
-    expect(instances[0].subscribe).toHaveBeenCalledWith('hh-1')
+    expect(instances[0].subscribe).toHaveBeenCalledWith('hh-1', false)
     expect(instances[0].householdId).toBe('hh-1')
   })
 
@@ -65,12 +68,12 @@ describe('useHouseholdRealtime', () => {
       },
     )
 
-    expect(instances[0].subscribe).toHaveBeenLastCalledWith('hh-1')
+    expect(instances[0].subscribe).toHaveBeenLastCalledWith('hh-1', false)
 
     rerender({ id: 'hh-2' })
 
     expect(instances[0].subscribe).toHaveBeenCalledTimes(2)
-    expect(instances[0].subscribe).toHaveBeenLastCalledWith('hh-2')
+    expect(instances[0].subscribe).toHaveBeenLastCalledWith('hh-2', false)
   })
 
   it('unsubscribes when the active household disappears (e.g. removed from the last household)', () => {
@@ -90,6 +93,19 @@ describe('useHouseholdRealtime', () => {
 
     expect(instances[0].unsubscribe).toHaveBeenCalledTimes(1)
     expect(instances[0].householdId).toBeNull()
+  })
+
+  it('stops subscribing to private planning changes when planning access is removed', () => {
+    const qc = new QueryClient()
+    const { rerender } = renderHook(
+      ({ allowed }) => useHouseholdRealtime('hh-1', undefined, allowed),
+      { wrapper: createWrapper(qc), initialProps: { allowed: true } },
+    )
+
+    expect(instances[0].includesPlanning).toBe(true)
+    rerender({ allowed: false })
+    expect(instances[0].householdId).toBe('hh-1')
+    expect(instances[0].includesPlanning).toBe(false)
   })
 
   it('does not re-subscribe if the same household id is passed again', () => {

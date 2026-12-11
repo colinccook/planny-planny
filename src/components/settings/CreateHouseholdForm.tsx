@@ -30,11 +30,13 @@ export default function CreateHouseholdForm() {
       const { data: household, error: insertError } = await supabase
         .from('households')
         .insert({
-          name: name.trim(),
-          alias: alias.trim() || null,
-          default_adults: defaultAdults,
-          default_children: defaultChildren,
-          default_babies: defaultBabies,
+          document: {
+            name: name.trim(),
+            alias: alias.trim() || null,
+            default_adults: defaultAdults,
+            default_children: defaultChildren,
+            default_babies: defaultBabies,
+          },
           created_by: user.id,
         })
         .select()

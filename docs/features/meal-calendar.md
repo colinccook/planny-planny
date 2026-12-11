@@ -1,5 +1,10 @@
 # @MealCalendar
 
+Moving a meal keeps its ingredients, reactions, Meal status and [goal
+review](meal-outcomes.md). Copying keeps the meal content and ingredients
+but starts a fresh review. Per-day portions use the [effective household
+defaults](headcounts.md) plus visitor or absence adjustments.
+
 Planning, viewing, copying, moving, and deleting meals by day.
 
 ## Why it matters

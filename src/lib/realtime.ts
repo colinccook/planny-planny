@@ -33,6 +33,7 @@ export class HouseholdRealtimeManager {
   private client: SupabaseClient<Database>
   private queryClient: QueryClient
   private currentHouseholdId: string | null = null
+  private planningSubscribed = false
   private listener: RealtimeEventListener | null = null
   private generation = 0
   private refreshTimer: ReturnType<typeof setTimeout> | undefined
@@ -62,15 +63,16 @@ export class HouseholdRealtimeManager {
     }
   }
 
-  subscribe(householdId: string): void {
+  subscribe(householdId: string, includePlanning = false): void {
     this.unsubscribe()
     this.currentHouseholdId = householdId
+    this.planningSubscribed = includePlanning
     const generation = this.generation
 
     const listen = (
       name: string,
       table: HouseholdTable,
-      event: '*' | 'UPDATE',
+      event: '*' | 'UPDATE' | 'INSERT',
       filter?: string,
     ) => {
       let joined = false
@@ -82,6 +84,7 @@ export class HouseholdRealtimeManager {
       }
       const binding = { schema: 'public', table, ...(filter ? { filter } : {}) }
       if (event === '*') channel.on('postgres_changes', { ...binding, event }, receive)
+      else if (event === 'UPDATE') channel.on('postgres_changes', { ...binding, event }, receive)
       else channel.on('postgres_changes', { ...binding, event }, receive)
       channel.subscribe((status) => {
         if (generation !== this.generation) return
@@ -106,6 +109,11 @@ export class HouseholdRealtimeManager {
     }
     listen('households', 'households', 'UPDATE', `id=eq.${householdId}`)
     listen('meal-plan-ingredients', 'meal_plan_ingredients', '*')
+    listen('household-portions', 'household_portions', '*', `household_id=eq.${householdId}`)
+    if (includePlanning) {
+      listen('planning-updates', 'planning_signals', 'UPDATE', `household_id=eq.${householdId}`)
+      listen('planning-start', 'planning_signals', 'INSERT', `household_id=eq.${householdId}`)
+    }
   }
 
   unsubscribe(): void {
@@ -118,10 +126,15 @@ export class HouseholdRealtimeManager {
     }
     this.channels = []
     this.currentHouseholdId = null
+    this.planningSubscribed = false
   }
 
   get householdId(): string | null {
     return this.currentHouseholdId
+  }
+
+  get includesPlanning(): boolean {
+    return this.planningSubscribed
   }
 }
 

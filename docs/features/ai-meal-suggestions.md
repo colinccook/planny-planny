@@ -1,5 +1,9 @@
 # @AIMealSuggestions
 
+The prompt builder uses the day's [effective portions](headcounts.md).
+For an assistant that also considers household goals and recent review
+history, connect [ChatGPT or Claude](chatgpt-plugin.md#planning-with-outcomes).
+
 Building AI-ready meal suggestion prompts.
 
 ## Why it matters

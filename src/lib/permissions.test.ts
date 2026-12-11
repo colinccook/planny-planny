@@ -6,6 +6,7 @@ import {
   canInviteMembers,
   canManageEvents,
   canManageMembers,
+  canManagePlanning,
   canManageTodos,
   canProposeIdeas,
   canRecordOutcomes,
@@ -50,16 +51,17 @@ type Row = [
   boolean, // canDeleteHousehold
   boolean, // canRecordOutcomes
   boolean, // canUsePlugin
+  boolean, // canManagePlanning
 ]
 
 const MATRIX: Row[] = [
-  // audience       edit  events propose todos vote seeVoters seeEvents seeMeals seeIdeas invite manage seeCounts deleteHH outcomes plugin
-  ['owner',          true,  true,  true,  true,  true,  true,  true,  true,  true,  true,  true,  true,  true,  true,  true],
-  ['member',         true,  true,  true,  true,  true,  true,  true,  true,  true,  true,  false, true,  false, true,  true],
-  ['honoured_guest', true,  true,  true,  true,  true,  true,  true,  true,  true,  false, false, true,  false, true,  true],
-  ['voting_guest',   false, false, false, false, true,  true,  true,  true,  true,  false, false, true,  false, false, false],
-  ['public',         false, false, false, false, false, false, false, true,  true,  false, false, true,  false, false, false],
-  [null,             false, false, false, false, false, false, false, false, false, false, false, false, false, false, false],
+  // audience       edit  events propose todos vote seeVoters seeEvents seeMeals seeIdeas invite manage seeCounts deleteHH status plugin planning
+  ['owner',          true,  true,  true,  true,  true,  true,  true,  true,  true,  true,  true,  true,  true,  true,  true,  true],
+  ['member',         true,  true,  true,  true,  true,  true,  true,  true,  true,  true,  false, true,  false, true,  true,  true],
+  ['honoured_guest', true,  true,  true,  true,  true,  true,  true,  true,  true,  false, false, true,  false, true,  true,  false],
+  ['voting_guest',   false, false, false, false, true,  true,  true,  true,  true,  false, false, true,  false, false, false, false],
+  ['public',         false, false, false, false, false, false, false, true,  true,  false, false, true,  false, false, false, false],
+  [null,             false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false],
 ]
 
 describe('permissions', () => {
@@ -82,6 +84,7 @@ describe('permissions', () => {
       deleteHousehold,
       outcomes,
       plugin,
+      planning,
     ) => {
       it(`canEditMeals = ${edit}`, () => {
         expect(canEditMeals(audience)).toBe(edit)
@@ -127,6 +130,9 @@ describe('permissions', () => {
       })
       it(`canUsePlugin = ${plugin}`, () => {
         expect(canUsePlugin(audience)).toBe(plugin)
+      })
+      it(`canManagePlanning = ${planning}`, () => {
+        expect(canManagePlanning(audience)).toBe(planning)
       })
     },
   )

@@ -1,5 +1,8 @@
 # !OutcomeButton
 
+This is the **Meal status** button, not the [goal checklist](meal-goal-tray.md).
+On today and earlier meals, editors can mark **As planned** or **Didn't happen**.
+
 Reusable UI documentation for **!OutcomeButton**.
 
 ## Purpose and value
@@ -8,7 +11,7 @@ This component packages a repeatable piece of the Planny Planny interface so use
 
 ## Source and lookup
 
-- [Authoritative source: `OutcomeButton.tsx`](../src/components/calendar/OutcomeButton.tsx)
+- [Authoritative source: `OutcomeButton.tsx`](../../src/components/calendar/OutcomeButton.tsx)
 - [Search all `!OutcomeButton` references](https://github.com/colinccook/planny-planny/search?q=!OutcomeButton&type=code)
 - [Find tests that render or drive it](https://github.com/colinccook/planny-planny/search?q=!OutcomeButton+repo%3Acolinccook%2Fplanny-planny&type=code)
 - [Canonical !UiComponents index](../ui-components.md)

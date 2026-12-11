@@ -193,9 +193,11 @@ handling (and TypeScript's control flow) can work with.
 
 ## 10. The generated database types — our favourite TypeScript trick
 
-[`src/types/database.ts`](../../src/types/database.ts) is a large,
-**machine-generated** file describing the entire Postgres schema as
-TypeScript types. Reading into it gives you the exact shape of any row:
+[`src/types/database.generated.ts`](../../src/types/database.generated.ts) is
+the **machine-generated public schema**. The app and Edge Functions import
+[`src/types/database.ts`](../../src/types/database.ts), which overlays checked
+string values and the document insert/RPC contracts that SQL triggers and
+validation enforce:
 
 ```ts
 type MealPlanRow = Database['public']['Tables']['meal_plans']['Row']
@@ -204,10 +206,20 @@ type MealPlanRow = Database['public']['Tables']['meal_plans']['Row']
 
 This is a chain of *indexed access types*: `Database` → its `public`
 schema → its `Tables` → the `meal_plans` table → its `Row` shape. The
-payoff: if a migration renames a column and you forget to regenerate,
-**the build fails** until you run `supabase gen types typescript` —
-the frontend can never silently drift from the schema. Never hand-edit
-this file.
+payoff: when a migration changes the contract, the regenerated types make
+incompatible readers and writers visible to the compiler. Never hand-edit
+the generated file. Regenerate it against the migrated local stack:
+
+```bash
+set -o pipefail
+tmp=$(mktemp)
+npx supabase gen types typescript --local --schema public --agent no \
+  | npx oxfmt --stdin-filepath src/types/database.generated.ts \
+  > "$tmp" && mv -- "$tmp" src/types/database.generated.ts
+```
+
+The generator types JSONB as `Json`; document fields still need typed
+selectors or runtime validation where they cross the API boundary.
 
 ## Conventions recap
 
@@ -215,6 +227,6 @@ this file.
   (CI runs this in the `lint` job).
 - Unions of string literals over enums; `Pick`/`Partial`/`Record` over
   re-declaring shapes by hand; `import type` for type-only imports.
-- Regenerate `src/types/database.ts` after changing any migration.
+- Regenerate `src/types/database.generated.ts` after changing any migration.
 
 Next: [React](react.md)

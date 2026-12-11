@@ -1,5 +1,9 @@
 # @Households
 
+For people who eat the meals but don't need logins, use [People](people.md).
+Adding a diner is separate from sharing a household or inviting a
+collaborator.
+
 The active household is shared across the app, other devices, and the
 [Claude/ChatGPT MCP connector](claude-integration.md#household-tools-and-permissions)
 through `profiles.last_household_id`. Automatic app selections are saved after

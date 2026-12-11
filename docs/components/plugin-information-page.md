@@ -1,5 +1,9 @@
 # !PluginInformationPage
 
+The privacy page discloses how eligible connectors use goal wording,
+approximate age bands and tick history, and distinguishes that projection
+from the private roster.
+
 Reusable UI documentation for **!PluginInformationPage**.
 
 ## Purpose and value
@@ -8,7 +12,7 @@ This component packages a repeatable piece of the Planny Planny interface so use
 
 ## Source and lookup
 
-- [Authoritative source: `PluginInformationPage.tsx`](../src/pages/PluginInformationPage.tsx)
+- [Authoritative source: `PluginInformationPage.tsx`](../../src/pages/PluginInformationPage.tsx)
 - [Search all `!PluginInformationPage` references](https://github.com/colinccook/planny-planny/search?q=!PluginInformationPage&type=code)
 - [Find tests that render or drive it](https://github.com/colinccook/planny-planny/search?q=!PluginInformationPage+repo%3Acolinccook%2Fplanny-planny&type=code)
 - [Canonical !UiComponents index](../ui-components.md)

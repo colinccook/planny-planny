@@ -1,9 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
-import type { Database } from '../types/database'
+import type { AppRow, LegacyInsert } from '../types/database'
+import { documentSelect } from '../lib/documentContent'
 
-type DayPlaceholder = Database['public']['Tables']['day_placeholders']['Row']
-type DayPlaceholderInsert = Database['public']['Tables']['day_placeholders']['Insert']
+type DayPlaceholder = AppRow<'day_placeholders'>
+type DayPlaceholderInsert = LegacyInsert<'day_placeholders'>
 
 export function useDayPlaceholders(householdId: string | undefined) {
   return useQuery<DayPlaceholder[]>({
@@ -12,12 +13,12 @@ export function useDayPlaceholders(householdId: string | undefined) {
       if (!householdId) return []
       const { data, error } = await supabase
         .from('day_placeholders')
-        .select('*')
+        .select(documentSelect.day_placeholders)
         .eq('household_id', householdId)
         .order('day_of_week', { ascending: true })
 
       if (error) throw error
-      return data ?? []
+      return (data ?? []) as DayPlaceholder[]
     },
     enabled: !!householdId,
   })
@@ -27,15 +28,15 @@ export function useUpsertDayPlaceholder() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async (placeholder: DayPlaceholderInsert) => {
+    mutationFn: async ({ label, ...fields }: DayPlaceholderInsert) => {
       const { data, error } = await supabase
         .from('day_placeholders')
-        .upsert(placeholder, { onConflict: 'household_id,day_of_week' })
-        .select()
+        .upsert({ ...fields, document: { label } }, { onConflict: 'household_id,day_of_week' })
+        .select(documentSelect.day_placeholders)
         .single()
 
       if (error) throw error
-      return data
+      return data as DayPlaceholder
     },
     onSuccess: (_data, variables) => {
       queryClient.invalidateQueries({

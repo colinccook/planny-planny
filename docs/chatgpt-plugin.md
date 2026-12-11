@@ -3,8 +3,9 @@
 Planny Planny exposes a remote Model Context Protocol (MCP) server so
 ChatGPT can manage a household meal plan through conversation.
 
-The current public-plugin architecture is recorded in
-[DR-017](drs/dr-017-chatgpt-plugin.md). OpenAI's plugin platform changes
+The public-plugin architecture is recorded in
+[DR-017](drs/dr-017-chatgpt-plugin.md), with outcome tools in
+[DR-026](drs/dr-026-private-meal-planning.md). OpenAI's plugin platform changes
 frequently, so use the linked official documentation during submission rather
 than relying only on screenshots or field names in this guide.
 
@@ -25,6 +26,11 @@ than relying only on screenshots or field names in this guide.
 - Compact history tools for AI reasoning — `get_meal_history` (one entry
   per dish) and `get_ingredient_stats` (one entry per ingredient) — plus a
   cursor-paged, capped `list_meals` ([dr-024](drs/dr-024-mcp-meal-continuation.md)).
+- [Outcome-aware meal planning](features/chatgpt-plugin.md#planning-with-outcomes)
+  for Owners and Members: scoped goal history, effective portions, rough age
+  bands, and evidence-backed ticks that can be corrected in chat. The
+  consent screen and Connected apps disclose this; names and raw birth
+  fields are not shared by the API.
 - Connected-app grant revocation in Settings.
 - Public plugin privacy, terms and support routes.
 - The legacy `/sse` MCP endpoint and REST/OpenAPI Custom GPT Action routes
@@ -52,7 +58,9 @@ Planny Planny /oauth/consent
 
 Supabase Auth owns OAuth clients, codes, grants, access tokens and refresh
 tokens. The old `chatgpt-plugin-auth` function is not used by the current
-`/mcp` endpoint.
+`/mcp` endpoint. Legacy-issued sessions still work with the old API but,
+like native OAuth sessions, cannot read the app's private roster or raw
+meal review documents.
 
 ## Local setup
 

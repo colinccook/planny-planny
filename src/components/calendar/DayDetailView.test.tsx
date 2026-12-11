@@ -53,6 +53,11 @@ vi.mock('../../hooks/useAuth', () => ({
   useAuth: (...args: unknown[]) => mockUseAuth(...args),
 }))
 
+vi.mock('../../hooks/useHouseholdPlanning', () => ({
+  useHouseholdPlanning: () => ({ isSuccess: false }),
+  useMealGoalReviews: () => ({ isSuccess: false }),
+}))
+
 // useMealOutcomes makes a TanStack Query call inside DayMealsSection;
 // the existing tests don't set up a QueryClientProvider, so stub the
 // hook out. Returns an empty Map → no outcomes, no happy state, no

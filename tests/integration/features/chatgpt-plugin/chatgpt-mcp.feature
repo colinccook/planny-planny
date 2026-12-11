@@ -26,6 +26,9 @@ Feature: ChatGPT MCP Endpoint
     Then the MCP response is a valid JSON-RPC 2.0 result
     And the MCP result contains a tools array
     And the tools array includes a tool named "list_meals"
+    And the tools array includes a tool named "get_meal_planning_context"
+    And the tools array includes a tool named "add_meal_goal_ticks"
+    And the tools array includes a tool named "remove_meal_goal_ticks"
 
   Scenario: An honoured guest can call a current MCP tool
     Given I am signed in as an honoured guest of a household for the plugin
@@ -43,6 +46,21 @@ Feature: ChatGPT MCP Endpoint
       {}
       """
     Then the MCP tool response reports an access level denial
+
+  @pr-smoke
+  Scenario: An authorised planner gets bounded goal history and can correct automatic ticks
+    Then a connected planner can use outcome history and correct only its selected ticks
+
+  Scenario: A legacy OAuth connection cannot read the private roster even after another grant
+    Then legacy grants retain ordinary access without access to the private roster
+
+  Scenario: Honoured guests can still use the connector without private planning details
+    Given I am signed in as an honoured guest of a household for the plugin
+    When I call current MCP tool "get_meal_planning_context" through Supabase OAuth with arguments:
+      """
+      {}
+      """
+    Then the MCP result reports that People and Outcomes are restricted to Owners and Members
 
   Scenario: Current MCP tools honour their persisted schema contracts
     When I exercise the schema-sensitive current MCP tools

@@ -1,11 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { supabase } from '../lib/supabase'
-import type { Database } from '../types/database'
+import type { AppRow, LegacyInsert } from '../types/database'
 import { invalidateAfter, queryKeys } from '../lib/queryKeys'
+import { documentSelect, type ContentPatch } from '../lib/documentContent'
 
-type Ingredient = Database['public']['Tables']['ingredients']['Row']
-type IngredientInsert = Database['public']['Tables']['ingredients']['Insert']
-type IngredientUpdate = Database['public']['Tables']['ingredients']['Update']
+type Ingredient = AppRow<'ingredients'>
+type IngredientInsert = LegacyInsert<'ingredients'>
 
 export interface IngredientUsageStat {
   ingredient_id: string
@@ -20,7 +20,7 @@ export function useIngredients(householdId: string | undefined) {
       if (!householdId) return []
       const { data, error } = await supabase
         .from('ingredients')
-        .select('*')
+        .select(documentSelect.ingredients)
         .eq('household_id', householdId)
         .order('name', { ascending: true })
 
@@ -83,11 +83,11 @@ export function useCreateIngredient() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: async (ingredient: IngredientInsert) => {
+    mutationFn: async ({ name, starred, warning, ...fields }: IngredientInsert) => {
       const { data, error } = await supabase
         .from('ingredients')
-        .insert(ingredient)
-        .select()
+        .insert({ ...fields, document: { name, starred, warning } })
+        .select(documentSelect.ingredients)
         .single()
 
       if (error) throw error
@@ -106,13 +106,14 @@ export function useUpdateIngredient() {
     mutationFn: async ({ id, householdId, updates }: {
       id: string
       householdId: string
-      updates: IngredientUpdate
+      updates: ContentPatch<'ingredients'>
     }) => {
       const { data, error } = await supabase
         .from('ingredients')
-        .update(updates)
+        .update({ document: updates })
         .eq('id', id)
-        .select()
+        .eq('household_id', householdId)
+        .select(documentSelect.ingredients)
         .single()
 
       if (error) throw error

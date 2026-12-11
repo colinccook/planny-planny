@@ -3,9 +3,9 @@
 // rolling-incomplete logic can be unit-tested without pulling in
 // the Supabase client.
 
-import type { Database } from '../types/database'
+import type { AppRow } from '../types/database'
 
-export type TodoItem = Database['public']['Tables']['todo_items']['Row']
+export type TodoItem = AppRow<'todo_items'>
 
 /**
  * Decide whether a single todo should appear on a given day.

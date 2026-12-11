@@ -81,7 +81,8 @@ describe('HouseholdRealtimeManager', () => {
     previousJoin?.(REALTIME_SUBSCRIBE_STATES.SUBSCRIBED)
     manager.subscribe('hh-2')
     previousJoin?.(REALTIME_SUBSCRIBE_STATES.SUBSCRIBED)
-    const currentJoin = vi.mocked(mockSupabase.channels[11].subscribe).mock.calls[0][0]
+    const activeIndex = vi.mocked(mockSupabase.client.channel).mock.calls.findIndex(([name]) => name === 'meal_plans-hh-2')
+    const currentJoin = vi.mocked(mockSupabase.channels[activeIndex].subscribe).mock.calls[0][0]
     currentJoin?.(REALTIME_SUBSCRIBE_STATES.SUBSCRIBED)
 
     await vi.waitFor(() => expect(mockQueryClient.invalidateQueries)
@@ -96,9 +97,20 @@ describe('HouseholdRealtimeManager', () => {
       expect(manager.householdId).toBe('hh-1')
     })
 
-    it('creates 11 channels (9 household tables + households + meal_plan_ingredients)', () => {
+    it('subscribes collaborators to portion counts but not private planning changes by default', () => {
       manager.subscribe('hh-1')
-      expect(mockSupabase.client.channel).toHaveBeenCalledTimes(11)
+      expect(mockSupabase.client.channel).toHaveBeenCalledWith('household-portions-hh-1')
+      expect(mockSupabase.client.channel).not.toHaveBeenCalledWith('planning-updates-hh-1')
+    })
+
+    it('refreshes private reviews for planners when a planning signal arrives', () => {
+      manager.subscribe('hh-1', true)
+      const index = vi.mocked(mockSupabase.client.channel).mock.calls.findIndex(([name]) => name === 'planning-updates-hh-1')
+      expect(index).toBeGreaterThanOrEqual(0)
+      const calls = vi.mocked(mockSupabase.channels[index].on).mock.calls
+      const receive = calls[0][2] as (event: { eventType: 'UPDATE' }) => void
+      receive({ eventType: 'UPDATE' })
+      expect(mockQueryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['meal-goal-reviews', 'hh-1'] })
     })
 
     it('creates channels with correct names', () => {

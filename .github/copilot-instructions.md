@@ -24,9 +24,10 @@ strict, Tailwind v4) on Supabase (Postgres, Auth, RLS, Realtime).
 - Always work in a new branch from the latest `main`; open a PR with the
   template at `.github/PULL_REQUEST_TEMPLATE.md`. UI changes require
   mobile-viewport (390×844) screenshots in the PR description.
-- Verify CI is green before considering a task done: unit tests run on
-  PRs; lint, type-check, BDD and Lighthouse run on `main`
-  ([dr-013](../docs/drs/dr-013-continuous-integration.md)).
+- Verify CI is green before considering a task done: PRs run Vitest,
+  lint, type-checking, populated upgrade and integration smoke; the full
+  BDD and Lighthouse pipeline gates `main`
+  ([dr-027](../docs/drs/dr-027-populated-upgrade-check.md)).
 - For any user-facing change, update the README's feature showcase so it
   reflects every current feature — the README is a showcase for friends,
   colleagues and potential employers
@@ -37,11 +38,14 @@ strict, Tailwind v4) on Supabase (Postgres, Auth, RLS, Realtime).
 - **Clean architecture, one-way layers:** UI components → hooks →
   `src/lib/` services → Supabase. Nothing in `lib` imports a component.
 - **Readability over fancy code.**
-- **TypeScript strict mode, no `any`.** Regenerate `src/types/database.ts`
-  (`supabase gen types typescript`) after migration changes.
+- **TypeScript strict mode, no `any`.** Regenerate
+  [`src/types/database.generated.ts`](../docs/walkthrough/typescript.md#10-the-generated-database-types--our-favourite-typescript-trick)
+  after migration changes; do not hand-edit it.
 - **Migrations are append-only** — never edit an applied file in
   `supabase/migrations/`; add a new one
-  ([dr-009](../docs/drs/dr-009-database-schemas.md)).
+  ([dr-025](../docs/drs/dr-025-document-content.md)). Prefer keyed patches
+  to versioned JSONB content for optional fields, and keep identity,
+  access, query keys, and database invariants relational.
 - **Writes** go through the Supabase REST API (RLS enforces access);
   **reads** are initial REST + Realtime pushes; server state lives only in
   the TanStack Query cache — no global store

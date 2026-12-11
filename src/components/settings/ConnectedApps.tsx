@@ -47,6 +47,10 @@ export default function ConnectedApps() {
   return (
     <CollapsibleSection title="Connected apps">
       <div className="space-y-3 p-4">
+        <p className="text-sm text-gray-600">
+          Connected planners with Owner or Member access can use outcome wording, rough age bands and recent tick counts,
+          but not roster names or birth fields. They can add ticks while planning meals; correct them in chat or here in Planny Planny.
+        </p>
         {loading && <p className="text-sm text-gray-500">Loading connected apps…</p>}
 
         {!loading && grants.length === 0 && !error && (

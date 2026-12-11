@@ -129,6 +129,13 @@ A few tables are special:
 - `households` — filtered by primary key, `UPDATE` only.
 - `meal_plan_ingredients` — has no `household_id` column, so we subscribe
   to all changes and rely on the invalidation graph to scope cache writes.
+- `household_portions` refreshes the household's effective count; it does
+  not contain names or age data.
+- `planning_signals` sends only an insert/update invalidation for People,
+  outcomes and reviews. The app subscribes for Owners and Members, and
+  the database limits delivery to their eligible first-party sessions.
+  Hooks refetch the protected RPC result instead of storing a Realtime
+  payload as a document.
 
 You can usually ignore this file when adding features; if you add a new
 household-scoped table, register it in `HOUSEHOLD_FILTERED_TABLES` in

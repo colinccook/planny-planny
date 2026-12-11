@@ -13,11 +13,11 @@ const CONTENT: Record<PageKind, {
     sections: [
       {
         heading: 'Data used',
-        body: 'The plugin processes your Planny Planny account identity and the household meal plans, ideas, events, outcomes, ingredients and todos needed to answer your request.',
+        body: 'The plugin processes your account identity and the household plans, ideas, events, meal status, ingredients and todos needed for your request. For Owners and Members, it can also use goal wording, estimated age bands, portion totals and recent goal-tick counts. It does not get the roster names or birth fields.',
       },
       {
         heading: 'Purpose and sharing',
-        body: 'Data is used only to complete the actions you request. Requests pass between ChatGPT, the Planny Planny MCP server and Supabase, which stores the application data and enforces household access.',
+        body: 'Requests pass between the connected assistant, the Planny Planny MCP server and Supabase. An authorised planner may add and report supported goal ticks while planning or logging a meal. You can correct these in chat or in the app. No background assistant reviews your meals.',
       },
       {
         heading: 'Retention and control',
@@ -25,7 +25,7 @@ const CONTENT: Record<PageKind, {
       },
       {
         heading: 'Sensitive information',
-        body: 'Do not put passwords, payment-card details, government identifiers or medical information into meal-plan fields or plugin requests.',
+        body: 'Write planning preferences without including secrets or medical details. The connector sees the wording you enter in outcome names and planning details.',
       },
     ],
   },

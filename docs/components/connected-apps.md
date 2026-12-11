@@ -1,5 +1,10 @@
 # !ConnectedApps
 
+Owner/Member connections can use outcome wording, rough age bands, effective
+portions and tick history, but not names or raw birth fields. This card
+discloses that access and lets the user revoke a connection. See the [tool
+contract](../features/chatgpt-plugin.md#planning-with-outcomes).
+
 Reusable UI documentation for **!ConnectedApps**.
 
 ## Purpose and value
@@ -8,7 +13,7 @@ This component packages a repeatable piece of the Planny Planny interface so use
 
 ## Source and lookup
 
-- [Authoritative source: `ConnectedApps.tsx`](../src/components/settings/ConnectedApps.tsx)
+- [Authoritative source: `ConnectedApps.tsx`](../../src/components/settings/ConnectedApps.tsx)
 - [Search all `!ConnectedApps` references](https://github.com/colinccook/planny-planny/search?q=!ConnectedApps&type=code)
 - [Find tests that render or drive it](https://github.com/colinccook/planny-planny/search?q=!ConnectedApps+repo%3Acolinccook%2Fplanny-planny&type=code)
 - [Canonical !UiComponents index](../ui-components.md)

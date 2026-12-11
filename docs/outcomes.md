@@ -1,14 +1,14 @@
-# Outcomes — the headline metric
+# Meal status and planning outcomes
 
 > "Did Planny Planny help?"
 
-Outcomes answer the single question this app exists to answer:
-**did the meal we planned actually get cooked and eaten?** Every other
-feature — the calendar, ideas, reactions, AI prompts, todos — is in
-service of producing meals that *actually happen*. Outcomes are how we
-know whether we're succeeding, both per-household and globally.
+**Meal status** answers whether the planned meal got cooked and eaten.
+**Outcomes** answer a different question: did this meal or its plan support
+any of our household or personal goals? For the optional goal checklist,
+see [@MealOutcomes](features/meal-outcomes.md). The checklist does not affect
+the success counter or change a meal's status.
 
-## What an outcome is
+## Meal status and the success counter
 
 For every meal in the calendar, an editor can record one of two states:
 
@@ -25,14 +25,16 @@ The reason for a miss is one of:
 - We didn't fancy what we'd planned
 - Other (free-text note required)
 
-Outcomes are stored one-per-meal in the `meal_outcomes` table; the
-schema, RLS policies and CHECK constraints live in
-[`supabase/migrations/20260510000001_meal_outcomes.sql`](../supabase/migrations/20260510000001_meal_outcomes.sql).
+Meal status is stored one-per-meal in `meal_outcomes`. The
+[original constraints and policies](../supabase/migrations/20260510000001_meal_outcomes.sql)
+still apply; reason and note are now backed by the row's
+[JSONB document](drs/dr-025-document-content.md). The legacy `*_meal_outcome`
+tools and `/outcomes` REST paths still refer to Meal status.
 
-## Where outcomes show up
+### Where Meal status shows up
 
-1. **On every past or current meal card.** Editors see a small "How
-   did it go?" pill below the card. Tapping it opens the outcome tray.
+1. **On every past or current meal card.** Editors see a **Meal status**
+   pill below the card. Tapping it opens the status tray.
    Future meals never get the pill — even editors can't pre-record.
 2. **As a "Yesterday" ghost row** at the top of the forward calendar
    view. The row only appears when at least one yesterday meal still
@@ -53,14 +55,14 @@ schema, RLS policies and CHECK constraints live in
    number is zero (fresh database) we hide the headline rather than
    render a discouraging "0 meals".
 
-## Permissions
+### Permissions
 
-Recording an outcome is gated by the `canRecordOutcomes` predicate in
+Recording Meal status is gated by the `canRecordOutcomes` predicate in
 [`src/lib/permissions.ts`](../src/lib/permissions.ts), aliased today to
 `canEditMeals`. Both DB-level RLS (`can_record_outcomes()` SQL helper)
 and the React UI use this single source of truth.
 
-| Role             | Record outcomes |
+| Role             | Record Meal status |
 |------------------|-----------------|
 | Owner            | ✅              |
 | Member           | ✅              |
@@ -71,20 +73,7 @@ and the React UI use this single source of truth.
 The matrix is also enforced as a BDD scenario per role at
 [`tests/component/features/permissions/role-capability-matrix.feature`](../tests/component/features/permissions/role-capability-matrix.feature).
 
-## Why a dedicated table (not a column on `meal_plans`)?
-
-- Keeps the audit trail (`recorded_by`, `created_at`) cleanly separated
-  from the meal row.
-- Lets us drop / re-record an outcome without touching the meal.
-- Mirrors how `meal_plan_reactions` is modelled, so the realtime &
-  caching plumbing (`HOUSEHOLD_FILTERED_TABLES`,
-  `INVALIDATIONS.meal_outcomes`) is identical.
-- If we later want outcomes on todos or events, we can either add
-  sibling tables or refactor to a polymorphic `outcomes` table. The
-  current design starts meal-only on purpose to keep RLS sane and the
-  UI focused.
-
-## The cached headline counter
+### The cached headline counter
 
 `public_stats` is a one-row-per-key cache table — currently just
 `successful_meals_total`. It exists because we want the welcome-screen
@@ -105,6 +94,15 @@ Two refresh mechanisms live alongside each other:
 
 The realtime invalidation graph (`INVALIDATIONS.meal_outcomes` in
 [`src/lib/queryKeys.ts`](../src/lib/queryKeys.ts)) also bumps the
-`publicStat('successful_meals_total')` query key whenever an outcome
+`publicStat('successful_meals_total')` query key whenever a status
 changes, so a recently-signed-out visitor sees the count update
 within one refetch interval.
+
+## Optional planning outcomes
+
+Owners and Members define goals in [People & outcomes](features/people.md)
+and tick supported goals on any meal, even a future plan or a missed meal.
+Blank reviews are not failures. Encouragement exposes **None applied** as
+an explicit choice. Goal ticks, including connected-planner ticks, live in
+a [private review document](drs/dr-026-private-meal-planning.md), not in
+`meal_outcomes`.

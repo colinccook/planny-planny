@@ -1,5 +1,8 @@
 # !DayContextForm
 
+Visitor and absence adjustments start from the [effective default
+portions](../features/headcounts.md), whether manual or based on People.
+
 Reusable UI documentation for **!DayContextForm**.
 
 ## Purpose and value
@@ -8,7 +11,7 @@ This component packages a repeatable piece of the Planny Planny interface so use
 
 ## Source and lookup
 
-- [Authoritative source: `DayContextForm.tsx`](../src/components/calendar/DayContextForm.tsx)
+- [Authoritative source: `DayContextForm.tsx`](../../src/components/calendar/DayContextForm.tsx)
 - [Search all `!DayContextForm` references](https://github.com/colinccook/planny-planny/search?q=!DayContextForm&type=code)
 - [Find tests that render or drive it](https://github.com/colinccook/planny-planny/search?q=!DayContextForm+repo%3Acolinccook%2Fplanny-planny&type=code)
 - [Canonical !UiComponents index](../ui-components.md)

@@ -1,5 +1,6 @@
 import { useState, useMemo } from 'react'
-import type { Database } from '../../types/database'
+import type { AppRow } from '../../types/database'
+import type { Household } from '../../lib/portions'
 import { useIngredients, useIngredientUsageStats } from '../../hooks/useIngredients'
 import { buildPrompt } from '../../lib/buildPrompt'
 import { copyToClipboard } from '../../lib/clipboard'
@@ -7,8 +8,7 @@ import { useToast } from '../../hooks/useToast'
 import type { Complexity, IdeasMode, PromptIdea } from '../../lib/buildPrompt'
 import VerticalSelector from '../ui/VerticalSelector'
 
-type Household = Database['public']['Tables']['households']['Row']
-type DayContext = Database['public']['Tables']['day_contexts']['Row']
+type DayContext = AppRow<'day_contexts'>
 
 interface MealPromptGeneratorProps {
   household: Household

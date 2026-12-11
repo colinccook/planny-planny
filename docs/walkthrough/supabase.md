@@ -26,7 +26,7 @@ ChatGPT plugin's OAuth flow.
 
 ## 2. Declaring a table
 
-Every migration starts with `create table`. Here's a real one —
+Here's the original relational envelope for meals —
 [`20260402000003_meal_plans.sql`](../../supabase/migrations/20260402000003_meal_plans.sql):
 
 ```sql
@@ -72,6 +72,26 @@ alter table public.meal_plans enable row level security;
 ```
 
 That switches on RLS — see §6. **Every table in this repo has it.**
+
+### Relational envelope, document content
+
+[DR-025](../drs/dr-025-document-content.md) keeps IDs, RLS boundaries, foreign
+keys, calendar dates and other lookup keys in SQL columns. Descriptive fields
+now live in a per-row `document jsonb` (not Supabase file Storage). A migration
+backfilled the documents and added triggers that keep old columns usable.
+
+To read a field, select `title:document->>title` for text or
+`starred:document->starred` for a JSON boolean. Shared selectors live in
+[`documentContent.ts`](../../src/lib/documentContent.ts). When writing, pass
+a patch such as `.update({ document: { title } })`; the trigger merges only
+the supplied document keys. A JSON `null` clears a nullable value; omitting
+the key preserves it. Keep row ordering and uniqueness on relational keys.
+Never put private content in the document of a public row.
+
+People, goals and meal reviews use separate JSONB documents in
+`app_private`. The [planning RPCs](../../supabase/migrations/20261211000002_household_planning.sql)
+validate document shape, roles and revisions. The connector sees a
+projection, not the documents. See [DR-026](../drs/dr-026-private-meal-planning.md).
 
 ## 3. The other DDL verbs we use
 
@@ -197,8 +217,11 @@ testing them locally: [`docs/edge-functions-testing.md`](../edge-functions-testi
 ```bash
 npx supabase start     # boots Postgres + Auth + Realtime + Storage + Kong in Docker;
                        # applies every migration in supabase/migrations/ on first boot
-npx supabase db reset  # tears down and re-applies all migrations from scratch
+npx supabase migration up --local  # applies pending migrations without resetting data
 ```
+
+`db reset --local` deletes local data. Reserve it for an expendable stack,
+such as the [populated upgrade rehearsal](../deployment.md#document-rollout-and-rollback).
 
 Everything is **household-scoped**: a user can belong to several
 households, and each household's data is isolated by the RLS policies

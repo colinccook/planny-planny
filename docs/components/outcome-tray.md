@@ -1,5 +1,8 @@
 # !OutcomeTray
 
+This tray records **Meal status** and reasons when a meal didn't happen.
+It does not edit the household or personal goals in [!MealGoalTray](meal-goal-tray.md).
+
 Reusable UI documentation for **!OutcomeTray**.
 
 ## Purpose and value
@@ -8,7 +11,7 @@ This component packages a repeatable piece of the Planny Planny interface so use
 
 ## Source and lookup
 
-- [Authoritative source: `OutcomeTray.tsx`](../src/components/calendar/OutcomeTray.tsx)
+- [Authoritative source: `OutcomeTray.tsx`](../../src/components/calendar/OutcomeTray.tsx)
 - [Search all `!OutcomeTray` references](https://github.com/colinccook/planny-planny/search?q=!OutcomeTray&type=code)
 - [Find tests that render or drive it](https://github.com/colinccook/planny-planny/search?q=!OutcomeTray+repo%3Acolinccook%2Fplanny-planny&type=code)
 - [Canonical !UiComponents index](../ui-components.md)
