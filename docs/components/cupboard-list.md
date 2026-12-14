@@ -1,6 +1,7 @@
 # !CupboardList
 
-Reusable UI documentation for **!CupboardList**.
+Shows [current ingredient names and warnings](../screenshots/store-cupboard/updated.png).
+The page only shows the empty state after a successful load.
 
 ## Purpose and value
 

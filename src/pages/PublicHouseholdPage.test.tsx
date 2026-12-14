@@ -1,8 +1,8 @@
 // @HouseholdSharing #UnitTesting #Frontend !PublicHouseholdPage
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import { createElement, type ReactNode } from 'react'
-import { MemoryRouter, Routes, Route } from 'react-router-dom'
+import { createMemoryRouter, MemoryRouter, RouterProvider, Routes, Route } from 'react-router-dom'
 
 const mockFrom = vi.fn()
 
@@ -43,6 +43,31 @@ describe('PublicHouseholdPage', () => {
     render(createElement(PublicHouseholdPage), { wrapper: createWrapper() })
     const errorMsg = await screen.findByText(/Shared plan not found/)
     expect(errorMsg).toBeDefined()
+  })
+
+  it('ignores a late failure from a previous link and clears errors on navigation', async () => {
+    const failed = { data: null, error: new Error('Not found') }
+    let finishSlow!: (result: typeof failed) => void
+    const slow = new Promise<typeof failed>((resolve) => { finishSlow = resolve })
+    const single = vi.fn().mockReturnValueOnce(slow).mockResolvedValueOnce(failed)
+      .mockResolvedValue({ data: { id: 'b', name: 'Current household' }, error: null })
+    mockFrom.mockImplementation((table: string) => {
+      const empty = { data: [], error: null }
+      const query = {
+        select: () => query, eq: () => table === 'reactions' ? empty : query,
+        single, gte: () => query, order: () => table === 'meal_ideas' ? empty : query,
+        limit: () => empty,
+      }
+      return query
+    })
+    const router = createMemoryRouter([{ path: '/shared/:token', element: <PublicHouseholdPage /> }],
+      { initialEntries: ['/shared/slow'] })
+    render(<RouterProvider router={router} />)
+    await act(() => router.navigate('/shared/invalid'))
+    expect(await screen.findByText(/Shared plan not found/)).toBeDefined()
+    await act(() => router.navigate('/shared/current'))
+    await act(async () => { finishSlow(failed) })
+    expect(screen.getByText('Current household')).toBeDefined()
   })
 
   it('shows household name and meal plans when valid', async () => {

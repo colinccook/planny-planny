@@ -5,6 +5,18 @@ Feature: Todo Detail Flow
   note, delete it) on a dedicated full-screen view that I open
   by tapping the todo's name on the day list.
 
+  Scenario Outline: Scheduling beyond the fortnight keeps the selected day and its meals
+    Given I have signed into my planning household
+    When I open the date picker for a <mode> todo <offset> days from today
+    Then the selected date shows its planned meal exactly once
+
+    Examples:
+      | mode     | offset |
+      | new      | -2     |
+      | new      | 3      |
+      | new      | 40     |
+      | existing | 40     |
+
   Scenario: Add todo page requires authentication
     When I visit "/calendar/2026-04-06/todos/add" without being logged in
     Then I should see the login form

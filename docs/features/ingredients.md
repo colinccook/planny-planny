@@ -1,6 +1,8 @@
 # @Ingredients
 
-Managing, suggesting, starring, and using ingredients.
+Usage counts and last-planned dates include the household's full meal history,
+even beyond 1,000 ingredient links. Renaming an ingredient or changing its
+warning refreshes linked meals and the open shopping list.
 
 ## Why it matters
 

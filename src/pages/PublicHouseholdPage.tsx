@@ -25,6 +25,10 @@ interface MealPlanWithCount extends PublicMealPlan {
 
 export default function PublicHouseholdPage() {
   const { token } = useParams<{ token: string }>()
+  return <SharedPlan key={token} token={token} />
+}
+
+function SharedPlan({ token }: { token: string | undefined }) {
   const [household, setHousehold] = useState<Household | null>(null)
   const [mealPlans, setMealPlans] = useState<MealPlanWithCount[]>([])
   const [ideas, setIdeas] = useState<IdeaWithCount[]>([])

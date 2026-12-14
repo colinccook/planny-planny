@@ -1,6 +1,7 @@
 # !CupboardHeader
 
-Reusable UI documentation for **!CupboardHeader**.
+`onShare` is optional. Omit it to disable sharing when the last refresh failed.
+If there is no cached list the page shows [retry controls](../screenshots/store-cupboard/retry.png) instead.
 
 ## Purpose and value
 

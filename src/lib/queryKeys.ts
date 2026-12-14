@@ -125,7 +125,9 @@ const INVALIDATIONS: Record<HouseholdTable, (householdId: string) => QueryKey[]>
   todo_items: (hh) => [queryKeys.todoItems(hh), queryKeys.todoItem(hh)],
   reactions: (hh) => [queryKeys.reactions(hh)],
   day_contexts: (hh) => [queryKeys.dayContexts(hh)],
-  ingredients: (hh) => [queryKeys.ingredients(hh), queryKeys.ingredientUsageStats(hh)],
+  ingredients: (hh) => [
+    queryKeys.ingredients(hh), queryKeys.ingredientUsageStats(hh), queryKeys.mealPlans(hh),
+  ],
   day_placeholders: (hh) => [queryKeys.dayPlaceholders(hh)],
   household_members: (hh) => [queryKeys.householdMembers(hh), queryKeys.myHouseholds()],
   households: (hh) => [queryKeys.household(hh), queryKeys.myHouseholds()],

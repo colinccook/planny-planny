@@ -1,6 +1,7 @@
 # !PublicHouseholdPage
 
-Reusable UI documentation for **!PublicHouseholdPage**.
+The route token keys the shared plan. Navigating to another token starts in the
+loading state; earlier responses cannot replace its plan or error.
 
 ## Purpose and value
 

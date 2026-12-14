@@ -11,7 +11,7 @@ import {
 } from '../../hooks/useTodos'
 import { useMealPlans } from '../../hooks/useMealPlans'
 import { useAuth } from '../../hooks/useAuth'
-import { addDays, toDateString } from '../../lib/dates'
+import { generateDateRange, toDateString } from '../../lib/dates'
 
 interface TodoDetailViewProps {
   householdId: string
@@ -81,42 +81,23 @@ export default function TodoDetailView({
   const isPending =
     create.isPending || update.isPending || remove.isPending
 
-  // 14-day date picker, anchored to today, that also shows the
-  // meals planned for each day so you can pick where to slot the
-  // todo in.
-  const dates = useMemo(() => {
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    const result: string[] = []
-    for (let i = 0; i < 14; i++) {
-      result.push(toDateString(addDays(today, i)))
-    }
-    // If the todo is currently pinned to a past day (e.g. an
-    // older completed todo), surface that day too so the user can
-    // see the existing pick.
-    if (existingTodo && !result.includes(existingTodo.date)) {
-      result.unshift(existingTodo.date)
-    }
-    return result
-  }, [existingTodo])
-
-  const startDate = dates[0]
-  const endDate = dates[dates.length - 1]
-  const { data: allMeals = [] } = useMealPlans(
-    householdId,
-    startDate,
-    endDate,
-  )
+  const fortnight = generateDateRange(new Date(), 14)
+  const originalDate = existingTodo?.date ?? date
+  const outside = !fortnight.includes(originalDate)
+  const dates = outside ? [...fortnight, originalDate].sort() : fortnight
+  const { data: meals } = useMealPlans(householdId, fortnight[0], fortnight[13])
+  // Don't fetch the intervening months for a distant task.
+  const { data: extraMeals } = useMealPlans(outside ? householdId : undefined, originalDate, originalDate)
 
   const mealsByDate = useMemo(() => {
     const map = new Map<string, { id: string; title: string }[]>()
-    for (const m of allMeals) {
+    for (const m of [...(meals ?? []), ...(extraMeals ?? [])]) {
       const existing = map.get(m.date) ?? []
       existing.push({ id: m.id, title: m.title })
       map.set(m.date, existing)
     }
     return map
-  }, [allMeals])
+  }, [meals, extraMeals])
 
   const handleSave = async () => {
     const trimmedTitle = title.trim()

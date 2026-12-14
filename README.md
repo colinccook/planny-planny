@@ -34,14 +34,16 @@ database* by RLS policies, not in the UI. → [docs/permissions.md](docs/permiss
   (adults, children, babies and visitors). Moving a meal keeps its ingredients,
   reactions, Meal status and outcome ticks; copying starts a fresh review.
 - **🥕 [Ingredient tracking](docs/features/ingredients.md).** Tag meals with ingredients, star favourites
-  to encourage variety, and get overuse warnings (hello, chicken!).
+  to encourage variety, and see usage across your whole meal history.
+- **🛒 [Store Cupboard](docs/features/store-cupboard.md).** Build a shopping list from upcoming meals.
+  Ingredient names and warnings stay in sync. If the list can't refresh, retry before sharing.
 - **👨‍👩‍👧 [Households](docs/features/households.md).** Invite family by email; users can belong to several
-  households, and every household's data is fully isolated.
+  households. Each [public link](docs/features/household-sharing.md) shows just its own plan.
 - **👥 [People](docs/features/people.md).** Plan for diners without inviting
   them. Add an optional birth year and month, opt into People-based headcounts,
   and set goals for the household or an individual.
 - **💡 [Ideas, reactions & todos](docs/features/reactions.md).** Lightweight meal ideas per day, 👍
-  reactions, and a shared todo list ("buy milk") with reminders.
+  reactions, and [todos](docs/features/todos.md) with meal previews even for dates outside the next fortnight.
 - **🪄 [AI meal suggestions](docs/features/ai-meal-suggestions.md).** A magic-wand prompt builder, plus a
   [streamable-HTTP ChatGPT plugin](docs/features/chatgpt-plugin.md) with OAuth
   consent, RLS-protected household tools and revocable access.

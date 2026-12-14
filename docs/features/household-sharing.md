@@ -1,6 +1,7 @@
 # @HouseholdSharing
 
-Invitations and public household links.
+Each public link loads its own meals, ideas and reaction counts. Switching links
+clears the previous plan or error immediately, even if a request is still pending.
 
 ## Why it matters
 

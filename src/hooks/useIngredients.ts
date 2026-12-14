@@ -3,15 +3,11 @@ import { supabase } from '../lib/supabase'
 import type { AppRow, LegacyInsert } from '../types/database'
 import { invalidateAfter, queryKeys } from '../lib/queryKeys'
 import { documentSelect, type ContentPatch } from '../lib/documentContent'
+import { fetchIngredientUsage } from '../lib/ingredientUsage'
+export type { IngredientUsageStat } from '../lib/ingredientUsage'
 
 type Ingredient = AppRow<'ingredients'>
 type IngredientInsert = LegacyInsert<'ingredients'>
-
-export interface IngredientUsageStat {
-  ingredient_id: string
-  usage_count: number
-  last_planned_date: string | null
-}
 
 export function useIngredients(householdId: string | undefined) {
   return useQuery({
@@ -34,47 +30,7 @@ export function useIngredients(householdId: string | undefined) {
 export function useIngredientUsageStats(householdId: string | undefined) {
   return useQuery({
     queryKey: queryKeys.ingredientUsageStats(householdId),
-    queryFn: async () => {
-      if (!householdId) return []
-
-      // Join meal_plan_ingredients → meal_plans to get dates
-      const { data, error } = await supabase
-        .from('meal_plan_ingredients')
-        .select('ingredient_id, meal_plans!inner(date)')
-        .eq('meal_plans.household_id', householdId)
-
-      if (error) throw error
-
-      interface MpiRow { ingredient_id: string; meal_plans: { date: string } }
-      const rows = (data ?? []) as unknown as MpiRow[]
-      const statsMap = new Map<string, { count: number; lastDate: string | null }>()
-
-      for (const row of rows) {
-        const ingredientId = row.ingredient_id
-        const date = row.meal_plans.date
-        const existing = statsMap.get(ingredientId)
-
-        if (!existing) {
-          statsMap.set(ingredientId, { count: 1, lastDate: date })
-        } else {
-          existing.count += 1
-          if (!existing.lastDate || date > existing.lastDate) {
-            existing.lastDate = date
-          }
-        }
-      }
-
-      const stats: IngredientUsageStat[] = []
-      for (const [ingredientId, { count, lastDate }] of statsMap) {
-        stats.push({
-          ingredient_id: ingredientId,
-          usage_count: count,
-          last_planned_date: lastDate,
-        })
-      }
-
-      return stats
-    },
+    queryFn: householdId ? () => fetchIngredientUsage(householdId) : undefined,
     enabled: !!householdId,
   })
 }
