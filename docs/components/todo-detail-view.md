@@ -1,6 +1,8 @@
 # !TodoDetailView
 
-Reusable UI documentation for **!TodoDetailView**.
+The picker includes the original day for new and existing todos. For dates
+outside the fortnight it fetches just that extra day's meals.
+[Mobile example](../screenshots/todos/distant-date.png).
 
 ## Purpose and value
 
@@ -21,7 +23,7 @@ This component packages a repeatable piece of the Planny Planny interface so use
 - `import {`
 - `import { useMealPlans } from '../../hooks/useMealPlans'`
 - `import { useAuth } from '../../hooks/useAuth'`
-- `import { addDays, toDateString } from '../../lib/dates'`
+- `import { generateDateRange, toDateString } from '../../lib/dates'`
 
 ## Public API
 

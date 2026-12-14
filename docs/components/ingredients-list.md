@@ -1,6 +1,7 @@
 # !IngredientsList
 
-Reusable UI documentation for **!IngredientsList**.
+Usage counts and last-planned dates come from all pages of the household's
+meal ingredients, so sorting includes links beyond the first 1,000.
 
 ## Purpose and value
 

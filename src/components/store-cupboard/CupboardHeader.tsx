@@ -4,7 +4,7 @@ interface CupboardHeaderProps {
   showHidden: boolean
   onToggleShowHidden: () => void
   onResetAll: () => void
-  onShare: () => void
+  onShare?: () => void
 }
 
 export default function CupboardHeader({
@@ -24,7 +24,8 @@ export default function CupboardHeader({
         <button
           type="button"
           onClick={onShare}
-          className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white active:bg-emerald-700"
+          disabled={!onShare}
+          className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white active:bg-emerald-700 disabled:opacity-50"
           aria-label="Share shopping list"
         >
           <span>📋</span>

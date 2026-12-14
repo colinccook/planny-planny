@@ -1,6 +1,11 @@
 # @StoreCupboard
 
-Device-local cupboard ingredients and sharing.
+The shopping list follows upcoming meals, including live changes to ingredient names
+and warnings. Hidden items stay on this device. If loading fails, tap **Try again**.
+After a failed refresh, cached items are marked out of date and sharing stays disabled
+until a successful refresh.
+
+[Retry state](../screenshots/store-cupboard/retry.png) · [Stale list](../screenshots/store-cupboard/stale.png) · [Updated list](../screenshots/store-cupboard/updated.png)
 
 ## Why it matters
 

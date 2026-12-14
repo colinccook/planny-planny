@@ -1,6 +1,6 @@
 // @Households #UnitTesting #Backend
 import { describe, it, expect, vi } from 'vitest'
-import type { QueryClient } from '@tanstack/react-query'
+import { QueryClient } from '@tanstack/react-query'
 import { queryKeys, invalidateAfter } from './queryKeys'
 
 function mockClient() {
@@ -89,6 +89,18 @@ describe('invalidateAfter (dependency graph)', () => {
       queryKey: ['household-members', 'hh-1'],
     })
     expect(qc.invalidateQueries).toHaveBeenCalledWith({ queryKey: ['my-households'] })
+  })
+
+  it('refreshes meals containing edited ingredients only in the affected household', () => {
+    const client = new QueryClient()
+    const range = queryKeys.mealPlans('a', '2026-01-01', '2026-01-07')
+    const detail = queryKeys.mealPlan('a', 'meal')
+    const other = queryKeys.mealPlan('b', 'other')
+    for (const key of [range, detail, other]) client.setQueryData(key, {})
+    invalidateAfter(client, 'ingredients', 'a')
+    expect(client.getQueryState(range)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(detail)?.isInvalidated).toBe(true)
+    expect(client.getQueryState(other)?.isInvalidated).toBe(false)
   })
 
   it('ingredients → ingredients + usage stats', () => {

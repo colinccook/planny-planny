@@ -1,6 +1,8 @@
 # @Todos
 
-Household and private todo planning.
+When you add or edit a household or private todo, the date picker shows the next
+14 days plus the original day in chronological order. Check the meal previews
+before choosing a due date. [See a later date](../screenshots/todos/distant-date.png).
 
 ## Why it matters
 

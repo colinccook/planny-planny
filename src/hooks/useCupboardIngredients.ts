@@ -21,7 +21,8 @@ export function useCupboardIngredients(householdId: string | undefined) {
   // Far-future end date to capture all planned meals
   const endDate = '2099-12-31'
 
-  const { data: mealPlans = [], isLoading } = useMealPlans(householdId, today, endDate)
+  const { data: mealPlans = [], isLoading, isError, isFetching, refetch } =
+    useMealPlans(householdId, today, endDate)
 
   const ingredients = useMemo(() => {
     const map = new Map<
@@ -60,5 +61,5 @@ export function useCupboardIngredients(householdId: string | undefined) {
     return result
   }, [mealPlans])
 
-  return { ingredients, isLoading }
+  return { ingredients, isLoading, isError, isFetching, refetch }
 }

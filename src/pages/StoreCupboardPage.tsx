@@ -13,7 +13,7 @@ import { SkeletonBlock } from '../components/ui/Skeleton'
 export default function StoreCupboardPage() {
   const { user } = useAuth()
   const { currentHousehold, isLoading: householdLoading } = useHousehold()
-  const { ingredients, isLoading: ingredientsLoading } = useCupboardIngredients(
+  const { ingredients, isLoading: ingredientsLoading, isError, isFetching, refetch } = useCupboardIngredients(
     currentHousehold?.id
   )
   const { dismissedIds, dismiss, undismiss, resetAll } = useStoreCupboard(user?.id)
@@ -77,22 +77,42 @@ export default function StoreCupboardPage() {
           transition={{ duration: 0.2, ease: 'easeOut' }}
           className="space-y-4 p-4"
         >
-          <CupboardHeader
-            visibleCount={showHidden ? ingredients.length : activeCount}
-            totalCount={ingredients.length}
-            showHidden={showHidden}
-            onToggleShowHidden={() => setShowHidden(!showHidden)}
-            onResetAll={resetAll}
-            onShare={handleShare}
-          />
-
-          <CupboardList
-            ingredients={ingredients}
-            dismissedIds={dismissedIds}
-            showHidden={showHidden}
-            onDismiss={dismiss}
-            onUndismiss={undismiss}
-          />
+          {isError && (
+            <div className="space-y-2 rounded-xl bg-amber-50 p-4 text-sm text-amber-950">
+              <p role="alert">
+                {ingredients.length
+                  ? 'Could not refresh your shopping list. These items may be out of date.'
+                  : 'Could not load your shopping list.'}
+              </p>
+              <button
+                type="button"
+                className="rounded-lg bg-emerald-700 px-4 py-2 font-medium text-white disabled:opacity-60"
+                disabled={isFetching}
+                onClick={() => void refetch()}
+              >
+                {isFetching ? 'Retrying…' : 'Try again'}
+              </button>
+            </div>
+          )}
+          {(!isError || ingredients.length > 0) && (
+            <>
+              <CupboardHeader
+                visibleCount={showHidden ? ingredients.length : activeCount}
+                totalCount={ingredients.length}
+                showHidden={showHidden}
+                onToggleShowHidden={() => setShowHidden(!showHidden)}
+                onResetAll={resetAll}
+                onShare={isError ? undefined : handleShare}
+              />
+              <CupboardList
+                ingredients={ingredients}
+                dismissedIds={dismissedIds}
+                showHidden={showHidden}
+                onDismiss={dismiss}
+                onUndismiss={undismiss}
+              />
+            </>
+          )}
         </motion.div>
       )}
     </AnimatePresence>
