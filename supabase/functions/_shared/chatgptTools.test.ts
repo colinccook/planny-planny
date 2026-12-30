@@ -1,7 +1,7 @@
 // @ChatGPTPlugin #UnitTesting #Backend #ChatGptPlugin
 import { describe, expect, it, vi } from 'vitest'
 import { createMcpHandler } from '@modelcontextprotocol/server'
-import { CHATGPT_TOOL_DEFINITIONS, createChatGptMcpServer, SERVER_INSTRUCTIONS } from './chatgptTools'
+import { CHATGPT_TOOL_DEFINITIONS, createChatGptMcpServer, planningEdits, SERVER_INSTRUCTIONS } from './chatgptTools'
 
 async function readMcpResponse(response: Response): Promise<unknown> {
   const text = await response.text()
@@ -123,6 +123,7 @@ describe('ChatGPT MCP tool definitions', () => {
         tools: {
           name: string
           title?: string
+          inputSchema?: unknown
           outputSchema?: unknown
           annotations?: Record<string, boolean>
           _meta?: { securitySchemes?: unknown[] }
@@ -139,6 +140,29 @@ describe('ChatGPT MCP tool definitions', () => {
       destructiveHint: false,
     })
     expect(listTodos?._meta?.securitySchemes).toEqual([{ type: 'oauth2', scopes: [] }])
+
+    for (const [name, first, second] of [
+      ['update_diner', 'category', 'age_band'],
+      ['edit_goal', 'title', 'detail'],
+    ]) {
+      expect(body.result.tools.find((tool) => tool.name === name)?.inputSchema).toMatchObject({
+        type: 'object',
+        anyOf: [{ required: [first] }, { required: [second] }],
+        properties: { [second]: { anyOf: expect.arrayContaining([{ type: 'null' }]) } },
+      })
+    }
+  })
+
+  it('rejects empty planning edits but accepts explicitly clearing an age estimate or goal detail', () => {
+    const household_id = 'eaed8f18-c9e8-4f01-a9fa-fab14486fd10'
+    const confirmedEdit = { household_id, revision: 1, confirmed: true }
+    const dinerEdit = { ...confirmedEdit, diner_id: household_id }
+    const goalEdit = { ...confirmedEdit, goal_id: household_id }
+
+    expect(planningEdits.update_diner.safeParse(dinerEdit).success).toBe(false)
+    expect(planningEdits.edit_goal.safeParse(goalEdit).success).toBe(false)
+    expect(planningEdits.update_diner.parse({ ...dinerEdit, age_band: null }).age_band).toBeNull()
+    expect(planningEdits.edit_goal.parse({ ...goalEdit, detail: null }).detail).toBeNull()
   })
 
   it('returns schema-matching structured content from tool calls', async () => {

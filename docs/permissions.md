@@ -85,8 +85,10 @@ The module is the **single source of truth**. It exports:
 MCP household discovery lists only the signed-in user's memberships, including
 voting-guest memberships so their restriction is visible. Selecting a household
 through `switch_household` and using the ordinary connector tools requires
-`canUsePlugin`. The additional outcome context and tick tools require
-`canManagePlanning` as well. Public links do not grant MCP access.
+`canUsePlugin`. Planning context, diner and goal edits, and meal goal ticks
+also require `canManagePlanning` (Owner or Member). Confirmed connector edits
+are limited to specific fields and don't grant access to the private roster.
+Public links do not grant MCP access.
 
 ### Rules of the road
 

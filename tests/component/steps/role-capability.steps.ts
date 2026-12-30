@@ -53,6 +53,7 @@ const CAPABILITIES: Record<string, (a: Audience) => boolean> = {
   'delete household': canDeleteHousehold,
   'record meal status': canRecordOutcomes,
   'manage people and outcomes': canManagePlanning,
+  'edit diners and goals through the connector': canManagePlanning,
   'use plugin': canUsePlugin,
 }
 

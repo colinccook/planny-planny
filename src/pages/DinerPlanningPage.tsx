@@ -18,16 +18,25 @@ function DinerForm({ diner, planning, pending, onSave, onDone }: {
   onSave: (document: PlanningDocument, revision: number) => Promise<void>
   onDone: () => void
 }) {
-  const [name, setName] = useState(diner?.name ?? '')
-  const [category, setCategory] = useState<Diner['category']>(diner?.category ?? 'adult')
-  const [year, setYear] = useState(diner?.birth_year?.toString() ?? '')
-  const [month, setMonth] = useState(diner?.birth_month?.toString() ?? '')
+  const [draft, setDraft] = useState<{
+    original?: Diner
+    fields: Partial<{ name: string; category: Diner['category']; year: string; month: string; useBirthDetails: boolean }>
+  }>()
   const [error, setError] = useState('')
-  const [original] = useState(diner)
+  const name = draft?.fields.name ?? diner?.name ?? ''
+  const category = draft?.fields.category ?? diner?.category ?? 'adult'
+  const year = draft?.fields.year ?? diner?.birth_year?.toString() ?? ''
+  const month = draft?.fields.month ?? diner?.birth_month?.toString() ?? ''
+  const useBirthDetails = draft?.fields.useBirthDetails ?? false
+  const age = diner && roughAge(useBirthDetails ? { ...diner, age_band: null } : diner)
+
+  function edit(fields: NonNullable<typeof draft>['fields']) {
+    setDraft((current) => ({ original: current ? current.original : diner, fields: { ...current?.fields, ...fields } }))
+  }
 
   async function persist(next: Diner) {
     setError('')
-    if (JSON.stringify(original) !== JSON.stringify(diner)) {
+    if (draft && JSON.stringify(draft.original) !== JSON.stringify(diner)) {
       setError('This person changed. Reopen their details before saving.')
       return
     }
@@ -55,6 +64,7 @@ function DinerForm({ diner, planning, pending, onSave, onDone }: {
     void persist({
       ...diner, id: diner?.id ?? crypto.randomUUID(), name: name.trim(), category,
       birth_year: year ? Number(year) : null, birth_month: year && month ? Number(month) : null,
+      ...(useBirthDetails && { age_band: null }),
       archived: diner?.archived ?? false,
     })
   }
@@ -62,16 +72,16 @@ function DinerForm({ diner, planning, pending, onSave, onDone }: {
   return (
     <form className="space-y-3 rounded-lg bg-white p-4 shadow" onSubmit={submit}>
       <h2 className="text-lg font-semibold text-gray-900">{diner ? 'Person details' : 'Add person'}</h2>
-      {diner && roughAge(diner) && <p className="text-sm text-gray-600">{roughAge(diner)}</p>}
+      {age && <p className="text-sm text-gray-600">{age}</p>}
       <label className="block text-sm font-medium text-gray-800">
         Name
-        <input required maxLength={80} className={inputClass} value={name} onChange={(event) => setName(event.target.value)} />
+        <input required maxLength={80} className={inputClass} value={name} onChange={(event) => edit({ name: event.target.value })} />
       </label>
       <label className="block text-sm font-medium text-gray-800">
         Portion category
         <select className={inputClass} value={category} onChange={(event) => {
           const value = portionCategories.find((option) => option === event.target.value)
-          if (value) setCategory(value)
+          if (value) edit({ category: value })
         }}>
           <option value="adult">Adult</option>
           <option value="child">Child</option>
@@ -83,18 +93,24 @@ function DinerForm({ diner, planning, pending, onSave, onDone }: {
           Birth year (optional)
           <input type="number" inputMode="numeric" min={1900} max={new Date().getFullYear()} value={year}
             className={inputClass} onChange={(event) => {
-              setYear(event.target.value)
-              if (!event.target.value) setMonth('')
+              const nextYear = event.target.value
+              edit(nextYear ? { year: nextYear } : { year: '', month: '' })
             }} />
         </label>
         <label className="block text-sm font-medium text-gray-800">
           Month (optional)
-          <select className={inputClass} value={month} disabled={!year} onChange={(event) => setMonth(event.target.value)}>
+          <select className={inputClass} value={month} disabled={!year} onChange={(event) => edit({ month: event.target.value })}>
             <option value="">Not provided</option>
             {monthNames.map((name, index) => <option value={index + 1} key={name}>{name}</option>)}
           </select>
         </label>
       </div>
+      {diner?.age_band && (
+        <label className="flex min-h-11 items-center gap-2 text-sm text-gray-800">
+          <input type="checkbox" checked={useBirthDetails} onChange={(event) => edit({ useBirthDetails: event.target.checked })} />
+          Clear age estimate and use birth details if provided
+        </label>
+      )}
       <p className="text-xs text-gray-600">Age is approximate. Connected planners see the approximate age, not this name or birth date.</p>
       <div className="flex flex-wrap gap-2">
         <button type="submit" disabled={pending}

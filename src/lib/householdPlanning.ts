@@ -1,13 +1,16 @@
 import { z } from 'zod'
+import { ageBands, portionCategories } from '../../supabase/functions/_shared/planningDinerOptions'
 import { supabase } from './supabase'
 
-export const portionCategories = ['adult', 'child', 'baby'] as const
+export { portionCategories }
+
 const dinerSchema = z.object({
   id: z.uuid(),
   name: z.string(),
   category: z.enum(portionCategories),
   birth_year: z.number().int().nullable(),
   birth_month: z.number().int().nullable(),
+  age_band: z.enum(ageBands).nullable().optional(),
   archived: z.boolean(),
 }).catchall(z.json())
 const outcomeSchema = z.object({
@@ -82,6 +85,7 @@ export async function saveMealGoalReview(input: {
 }
 
 export function roughAge(diner: Diner, now = new Date()): string | null {
+  if (diner.age_band) return `Age estimate: ${diner.age_band}`
   if (diner.birth_year === null) return null
   const years = now.getFullYear() - diner.birth_year
   if (diner.birth_month === null) return years === 0 ? 'Under 1 year' : `About ${years} ${years === 1 ? 'year' : 'years'}`

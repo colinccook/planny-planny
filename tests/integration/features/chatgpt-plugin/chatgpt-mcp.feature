@@ -1,5 +1,5 @@
 @ChatGPTPlugin
-# #IntegrationTesting #Backend #ChatGptPlugin #McpDataVolume
+# #IntegrationTesting #Backend #ChatGptPlugin #McpDataVolume #HouseholdPlanning !DinerPlanningPage !PlanningOutcomesEditor
 Feature: ChatGPT MCP Endpoint
   The current MCP Streamable HTTP endpoint at /mcp lets ChatGPT
   connect through Supabase Auth OAuth 2.1. The legacy /sse endpoint
@@ -29,6 +29,10 @@ Feature: ChatGPT MCP Endpoint
     And the tools array includes a tool named "get_meal_planning_context"
     And the tools array includes a tool named "add_meal_goal_ticks"
     And the tools array includes a tool named "remove_meal_goal_ticks"
+    And the tools array includes a tool named "update_diner"
+    And the tools array includes a tool named "create_goal"
+    And the tools array includes a tool named "edit_goal"
+    And the tools array includes a tool named "archive_goal"
 
   Scenario: An honoured guest can call a current MCP tool
     Given I am signed in as an honoured guest of a household for the plugin
@@ -50,6 +54,19 @@ Feature: ChatGPT MCP Endpoint
   @pr-smoke
   Scenario: An authorised planner gets bounded goal history and can correct automatic ticks
     Then a connected planner can use outcome history and correct only its selected ticks
+
+  @pr-smoke
+  Scenario: Confirmed diner and goal edits update the open app and the connector
+    Then a connected owner can correct a diner and manage goals without exposing private diner details
+
+  Scenario Outline: The connector only lets household planners write goals
+    Then a connected "<role>" can create a household goal: <allowed>
+
+    Examples:
+      | role           | allowed |
+      | member         | true    |
+      | honoured_guest | false   |
+      | voting_guest   | false   |
 
   Scenario: A legacy OAuth connection cannot read the private roster even after another grant
     Then legacy grants retain ordinary access without access to the private roster

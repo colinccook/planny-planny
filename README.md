@@ -58,6 +58,8 @@ database* by RLS policies, not in the UI. → [docs/permissions.md](docs/permiss
   per-dish and per-ingredient history tools let it reason over a whole year
   of meals without drowning in rows. Owner/Member connections can use recent
   goal history and add outcome ticks they explain and you can correct.
+  Claude can also correct a diner's portion category or age estimate and
+  create, edit, or archive goals after asking you to confirm each change.
 - **🌱 [Meal status and outcomes](docs/features/meal-outcomes.md).** Mark what
   got cooked and eaten, or why it didn't. Separately, tick the personal or
   household outcomes supported by any meal or plan. Reviews are optional,
