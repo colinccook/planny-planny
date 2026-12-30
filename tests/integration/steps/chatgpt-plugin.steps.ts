@@ -977,11 +977,13 @@ Then('a connected owner can correct a diner and manage goals without exposing pr
       error: null, data: [{ meal_id: meal, ticks: { [goal.id]: 'app' } }],
     })
 
+    await page.reload()
     await page.getByLabel('Clear age estimate and use birth details if provided').check()
     await page.getByRole('button', { name: 'Save person' }).click()
-    await page.waitForURL(/\/settings$/)
-    expect(await context()).toMatchObject({ revision: 7, diners: [{ id: diner.id, category: 'child', age_band: null }] })
-    expect((await context()).diners).not.toEqual([expect.objectContaining({ age: 'about 2-4 years' })])
+    await expect(page).toHaveURL(/\/settings$/)
+    const cleared = await context()
+    expect(cleared).toMatchObject({ revision: 7, diners: [{ id: diner.id, category: 'child', age_band: null }] })
+    expect(cleared.diners).not.toEqual([expect.objectContaining({ age: 'about 2-4 years' })])
   })
   expect(world.lastTokenResponse?.ok).toBe(true)
 })
