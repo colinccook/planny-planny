@@ -99,16 +99,25 @@ const planningConfirmation = {
 }
 const goalTitle = z.string().trim().min(1).max(100)
 const goalDetail = z.string().trim().max(350).nullable()
+
+function requirePlanningChange<Shape extends z.ZodRawShape>(
+  schema: z.ZodObject<Shape>, fields: (keyof z.output<z.ZodObject<Shape>> & string)[], message: string,
+) {
+  // Refines are not exported to JSON Schema; publish the same constraint for tools/list.
+  return schema.refine((value) => fields.some((field) => Object.hasOwn(value, field) && value[field] !== undefined), message)
+    .meta({ anyOf: fields.map((field) => ({ required: [field] })) })
+}
+
 export const planningEdits = {
-  update_diner: z.strictObject({
+  update_diner: requirePlanningChange(z.strictObject({
     ...planningConfirmation, diner_id: id, category: category.optional(), age_band: ageBand.optional(),
-  }).refine((value) => value.category !== undefined || value.age_band !== undefined, 'Provide a category or age band.'),
+  }), ['category', 'age_band'], 'Provide a category or age band.'),
   create_goal: z.strictObject({
     ...planningConfirmation, diner_id: id.nullable(), title: goalTitle, detail: goalDetail.optional(),
   }),
-  edit_goal: z.strictObject({
+  edit_goal: requirePlanningChange(z.strictObject({
     ...planningConfirmation, goal_id: id, title: goalTitle.optional(), detail: goalDetail.optional(),
-  }).refine((value) => value.title !== undefined || value.detail !== undefined, 'Provide a title or detail change.'),
+  }), ['title', 'detail'], 'Provide a title or detail change.'),
   archive_goal: z.strictObject({ ...planningConfirmation, goal_id: id }),
 }
 
