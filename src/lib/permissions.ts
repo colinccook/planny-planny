@@ -71,7 +71,7 @@ export const ACCESS_LEVELS: AccessLevelInfo[] = [
       'Propose ideas and vote',
       'Add, edit and tick off todo items (with notes & due dates)',
       'Record Meal status (did it actually happen?)',
-      'Manage People, planning outcomes and meal checkboxes, including from connected planners',
+      'Manage People, planning outcomes and meal checkboxes; connected planners can update diner categories and age estimates and manage goals',
       'See who voted',
       'Invite new members',
       'Use the ChatGPT plugin to manage the household',

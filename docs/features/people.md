@@ -18,6 +18,12 @@ accounts, memberships, or invitations; a planner need not be a diner.
    history. Restoring a person makes their archived outcomes available to
    restore individually.
 
+Owners and Members can also ask [Claude](claude-integration.md) to correct
+a portion category or age estimate or to create, edit, or archive a goal.
+Claude asks for approval before writing. A connector-supplied age estimate
+is labelled in the app and takes precedence without changing birth details.
+Clear it in the person's form to use the birth details again, if provided.
+
 **Privacy:** only Owners and Members see the roster. Connected planners using
 those roles see outcome wording, rough age bands, a pseudonymous diner
 reference, and portion totals, but not names or birth fields. Do not include
@@ -25,6 +31,7 @@ names or sensitive details in outcome wording that you don't want shared.
 
 ![People and household outcomes in Settings](../screenshots/planning/people.png)
 ![Personal outcomes and optional birth fields](../screenshots/planning/person.png)
+![Person details after a connector edit](../screenshots/planning/connector-diner-edit.png)
 
 ## API and tests
 

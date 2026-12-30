@@ -786,6 +786,16 @@ export type Database = {
         Returns: Json;
       };
       delete_current_user: { Args: Record<PropertyKey, never>; Returns: undefined };
+      edit_connector_planning: {
+        Args: {
+          p_action: string;
+          p_confirmed: boolean;
+          p_household_id: string;
+          p_patch: Json;
+          p_revision: number;
+        };
+        Returns: Json;
+      };
       exchange_oauth_code: { Args: { p_code: string; p_redirect_uri: string }; Returns: Json };
       generate_oauth_code: { Args: Record<PropertyKey, never>; Returns: string };
       get_household_planning: { Args: { p_household_id: string }; Returns: Json };

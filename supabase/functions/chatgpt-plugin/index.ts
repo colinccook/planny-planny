@@ -57,7 +57,7 @@ import { withOAuthProtectedResource, withSupabase } from '@supabase/server'
 import type { Database } from '../../../src/types/database.ts'
 import type { ContentPatch } from '../../../src/lib/documentContent.ts'
 import { canManagePlanning } from '../../../src/lib/permissions.ts'
-import { createChatGptMcpServer, LIST_MEALS_DEFAULT_LIMIT, LIST_MEALS_MAX_LIMIT, mealGoalAdd, mealGoalRemove } from '../_shared/chatgptTools.ts'
+import { createChatGptMcpServer, isPlanningEdit, LIST_MEALS_DEFAULT_LIMIT, LIST_MEALS_MAX_LIMIT, mealGoalAdd, mealGoalRemove, planningEdits } from '../_shared/chatgptTools.ts'
 import {
   groupMealsByDish,
   type HistoryIngredient,
@@ -1103,6 +1103,24 @@ async function executePluginTool(
   const household = await resolvePluginHousehold(
     supabase, userId, new URL(req.url).searchParams.get('household_id'),
   )
+  if (isPlanningEdit(toolName)) {
+    if (!canManagePlanning(household.role)) {
+      throw new PluginHouseholdError('Only household Owners and Members can edit planning details.', -32003)
+    }
+    const { household_id, revision, confirmed, ...patch } = planningEdits[toolName].parse(args)
+    if (household_id !== household.id) {
+      throw new PluginHouseholdError('The selected household changed. Read planning context and confirm again.', -32003)
+    }
+    if ('detail' in patch && patch.detail === '') patch.detail = null
+    const { data, error } = await supabase.rpc('edit_connector_planning', {
+      p_household_id: household.id, p_revision: revision, p_action: toolName, p_patch: patch, p_confirmed: confirmed,
+    })
+    if (error) {
+      if (error.code === '40001') throw new Error('Planning details changed. Read the latest context and confirm again.')
+      throw new Error(error.message)
+    }
+    return data
+  }
   if (toolName === 'get_meal_planning_context' || toolName === 'add_meal_goal_ticks' || toolName === 'remove_meal_goal_ticks') {
     if (!canManagePlanning(household.role)) {
       throw new PluginHouseholdError('Only household Owners and Members can access planning details.', -32003)

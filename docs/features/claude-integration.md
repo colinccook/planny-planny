@@ -27,6 +27,10 @@ manage your household meal plan by chatting with Claude.
   vegetarian tick from the beef stew.”** With Owner or Member access,
   Claude can use recent outcome history and add or correct ticks. It does
   not receive roster names or birth fields.
+- Ask **"Change the young diner from adult to child"** or **"Add a goal to
+  try more vegetables for that diner."** Claude describes the proposed
+  change and waits for your approval. If it can't tell which diner you mean
+  without seeing their name, it asks you to clarify.
 
 ## How to connect
 
@@ -68,9 +72,11 @@ in Settings.
   select a restricted household or use its tools. Public links do
   not grant connector access.
 - Only Owners and Members can use the
-  [goal context and correction tools](chatgpt-plugin.md#planning-with-outcomes).
+  [goal context, editing and correction tools](chatgpt-plugin.md#planning-with-outcomes).
   They use goal wording, rough age bands and portion totals to plan, and
   report actual changes to the optional review. Meal status stays separate.
+  Diner and goal edits appear in the app and planning context; archived
+  goals stop appearing in active planning without losing past ticks.
 - When several households exist without a valid saved choice, Claude asks
   which to use rather than guessing. When there is only one, it is used
   automatically. A stale preference never grants access to a former household.

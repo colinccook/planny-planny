@@ -32,6 +32,7 @@ Feature: Permission rules — role × capability matrix
       | owner | see events                   | true    |
       | owner | record meal status           | true    |
       | owner | manage people and outcomes   | true    |
+      | owner | edit diners and goals through the connector | true |
       | owner | delete household             | true    |
       | owner | use plugin                   | true    |
 
@@ -48,6 +49,7 @@ Feature: Permission rules — role × capability matrix
       | member | see events                  | true    |
       | member | record meal status          | true    |
       | member | manage people and outcomes  | true    |
+      | member | edit diners and goals through the connector | true |
       | member | delete household            | false   |
       | member | use plugin                  | true    |
 
@@ -64,6 +66,7 @@ Feature: Permission rules — role × capability matrix
       | honoured_guest | see events      | true    |
       | honoured_guest | record meal status | true |
       | honoured_guest | manage people and outcomes | false |
+      | honoured_guest | edit diners and goals through the connector | false |
       | honoured_guest | delete household | false  |
       | honoured_guest | use plugin      | true    |
 
@@ -80,6 +83,7 @@ Feature: Permission rules — role × capability matrix
       | voting_guest | see events      | true    |
       | voting_guest | record meal status | false |
       | voting_guest | manage people and outcomes | false |
+      | voting_guest | edit diners and goals through the connector | false |
       | voting_guest | delete household | false  |
       | voting_guest | use plugin      | false   |
 
@@ -99,5 +103,6 @@ Feature: Permission rules — role × capability matrix
       | public | see vote counts | true    |
       | public | record meal status | false |
       | public | manage people and outcomes | false |
+      | public | edit diners and goals through the connector | false |
       | public | delete household | false  |
       | public | use plugin      | false   |

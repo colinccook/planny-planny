@@ -1,4 +1,4 @@
-// @ChatGPTPlugin #IntegrationTesting #Backend #ChatGptPlugin !LoginForm !OAuthConsentPage !SettingsPage !HouseholdSwitcher
+// @ChatGPTPlugin #IntegrationTesting #Backend #ChatGptPlugin #HouseholdPlanning !LoginForm !OAuthConsentPage !SettingsPage !HouseholdSwitcher !DinerPlanningPage !PlanningOutcomesEditor
 // Integration steps for the ChatGPT plugin Edge Function.
 //
 // These tests call the Supabase Edge Function directly via fetch,
@@ -229,7 +229,7 @@ Given('I am signed in as an owner of a household for the plugin', async ({ sessi
 
 async function signInForPluginRole(
   session: SessionHandle,
-  role: 'honoured_guest' | 'voting_guest',
+  role: Exclude<Role, 'owner'>,
 ): Promise<void> {
   const user = await session.signInAs([
     { name: 'Personal Test Household', role: 'owner' },
@@ -858,7 +858,7 @@ Then('a connected planner can use outcome history and correct only its selected 
       from: dateAt(-29), through: dateAt(0), future_through: dateAt(30), reviewed_meals: 4, future_reviewed_meals: 2,
       headcounts: { adults: 0, children: 1, babies: 0 },
     })
-    expect(context.diners).toEqual([{ id: diner, category: 'child', age: 'about 5-11 years' }])
+    expect(context.diners).toEqual([{ id: diner, category: 'child', age: 'about 5-11 years', age_band: null }])
     expect(context.outcomes).toEqual(expect.arrayContaining([
       expect.objectContaining({ id: planAhead, tick_count: 2, last_tick_date: dateAt(0), future_tick_count: 2, next_tick_date: dateAt(1) }),
     ]))
@@ -884,6 +884,127 @@ Then('a connected planner can use outcome history and correct only its selected 
     expect(JSON.stringify(removal)).toContain('Plan ahead')
     expect(await add()).toMatchObject({ added: [], removed: [] })
     expect((await loadReview()).data).toEqual([{ meal_id: editedMeal.id, revision: 3, ticks: { [variety]: 'app' }, none_applied: false }])
+  })
+  expect(world.lastTokenResponse?.ok).toBe(true)
+})
+
+Then('a connected owner can correct a diner and manage goals without exposing private diner details', async ({ page, session }) => {
+  const { householdId, jwt } = world
+  if (!householdId || !jwt) throw new Error('No signed-in connector household')
+  const client = planningRest(jwt)
+  const diner = { id: randomUUID(), name: 'Private diner name', category: 'adult', birth_year: 2020, birth_month: 3, archived: false }
+  const document = { version: 1, encourage: false, roster_counts: true, diners: [diner], outcomes: [] }
+  expect(await client.rpc('save_household_planning', {
+    p_household_id: householdId, p_revision: 0, p_document: document,
+  })).toMatchObject({ data: 1, error: null })
+  const meal = randomUUID()
+  expect((await getAdminClient().from('meal_plans').insert({
+    id: meal, household_id: householdId, date: new Date().toISOString().slice(0, 10), document: { title: 'Roast carrots' },
+  })).error).toBeNull()
+  const args = { household_id: householdId, revision: 1, confirmed: true }
+  const rpcEdit = { p_household_id: householdId, p_revision: 1, p_action: 'update_diner', p_patch: { diner_id: diner.id, category: 'child' } }
+  const publicClient = createClient<Database>(SUPABASE_URL, SUPABASE_ANON_KEY)
+  expect((await publicClient.rpc('edit_connector_planning', { ...rpcEdit, p_confirmed: true })).error).not.toBeNull()
+
+  await authorizeCurrentMcp(page, session, async (token) => {
+    const delegated = planningRest(token)
+    expect((await delegated.rpc('save_household_planning', {
+      p_household_id: householdId, p_revision: 1, p_document: document,
+    })).error).toMatchObject({ code: '42501' })
+    expect((await delegated.rpc('edit_connector_planning', { ...rpcEdit, p_confirmed: false })).error).toMatchObject({ code: '22023' })
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto(`/settings/people/${diner.id}`)
+    await expect(page.getByLabel('Portion category')).toHaveValue('adult')
+    const call = (name: string, input: Record<string, unknown> = {}) => callCurrentMcpTool(token, name, input)
+    const context = async () => {
+      const response = await call('get_meal_planning_context')
+      expect(response, JSON.stringify(response)).toHaveProperty('result.structuredContent')
+      return currentStructuredContent(response)
+    }
+    expect(await context()).toMatchObject({ household_id: householdId, revision: 1, headcounts: { adults: 1, children: 0 } })
+    const correction = { ...args, diner_id: diner.id, category: 'child', age_band: 'about 2-4 years' }
+    for (const invalid of [
+      { ...correction, confirmed: undefined },
+      { ...correction, household_id: randomUUID() },
+      { ...correction, diner_id: randomUUID() },
+    ]) {
+      expect(await call('update_diner', invalid)).toHaveProperty('result.isError', true)
+    }
+    const corrected = await call('update_diner', correction)
+    expect(currentStructuredContent(corrected), JSON.stringify(corrected)).toMatchObject({
+      revision: 2, record: { id: diner.id, category: 'child', age_band: 'about 2-4 years' },
+    })
+    expect(await call('update_diner', correction)).toHaveProperty('result.isError', true)
+    await expect(page.getByLabel('Portion category')).toHaveValue('child')
+    await expect(page.getByText('Age estimate: about 2-4 years', { exact: true })).toBeVisible()
+    await expect(page.getByLabel('Birth year (optional)')).toHaveValue('2020')
+    await expect(page.getByLabel('Month (optional)')).toHaveValue('3')
+
+    const created = await call('create_goal', { ...args, revision: 2, diner_id: diner.id, title: 'Try more vegetables' })
+    expect(currentStructuredContent(created), JSON.stringify(created)).toMatchObject({
+      revision: 3, record: { diner_id: diner.id, title: 'Try more vegetables', archived: false },
+    })
+    await expect(page.getByText('Try more vegetables', { exact: true })).toBeVisible()
+    if (process.env.CAPTURE_PLANNING_SCREENSHOTS === 'true') {
+      await page.screenshot({ path: 'docs/screenshots/planning/connector-diner-edit.png', animations: 'disabled' })
+    }
+    const refreshed = await context()
+    expect(refreshed).toMatchObject({
+      revision: 3, diners: [{ id: diner.id, category: 'child', age: 'about 2-4 years' }],
+      outcomes: [{ diner_id: diner.id, title: 'Try more vegetables' }], headcounts: { adults: 0, children: 1 },
+    })
+    expect(JSON.stringify({ corrected, refreshed })).not.toMatch(/Private diner name|birth_year|birth_month/)
+
+    const householdGoal = currentStructuredContent(await call('create_goal', {
+      ...args, revision: 3, diner_id: null, title: 'Plan ahead', detail: 'Keep a short list',
+    }))
+    const goal = householdGoal.record
+    if (typeof goal !== 'object' || goal === null || !('id' in goal) || typeof goal.id !== 'string') {
+      throw new Error(`Missing household goal: ${JSON.stringify(householdGoal)}`)
+    }
+    expect(currentStructuredContent(await call('edit_goal', {
+      ...args, revision: 4, goal_id: goal.id, title: 'Plan meals ahead', detail: null,
+    }))).toMatchObject({ revision: 5, record: { id: goal.id, diner_id: null, title: 'Plan meals ahead', detail: null } })
+    expect((await client.rpc('change_meal_goal_review', {
+      p_household_id: householdId, p_meal_id: meal, p_action: 'app', p_revision: 0, p_outcome_ids: [goal.id],
+    })).error).toBeNull()
+    expect(currentStructuredContent(await call('archive_goal', {
+      ...args, revision: 5, goal_id: goal.id,
+    }))).toMatchObject({ revision: 6, record: { id: goal.id, archived: true } })
+    expect((await context()).outcomes).toEqual([expect.objectContaining({ title: 'Try more vegetables' })])
+    expect(await client.rpc('get_meal_goal_reviews', { p_household_id: householdId, p_meal_ids: [meal] })).toMatchObject({
+      error: null, data: [{ meal_id: meal, ticks: { [goal.id]: 'app' } }],
+    })
+
+    await page.getByLabel('Clear age estimate and use birth details if provided').check()
+    await page.getByRole('button', { name: 'Save person' }).click()
+    await page.waitForURL(/\/settings$/)
+    expect(await context()).toMatchObject({ revision: 7, diners: [{ id: diner.id, category: 'child', age_band: null }] })
+    expect((await context()).diners).not.toEqual([expect.objectContaining({ age: 'about 2-4 years' })])
+  })
+  expect(world.lastTokenResponse?.ok).toBe(true)
+})
+
+Then('a connected {string} can create a household goal: {word}', async ({ page, session }, role: Exclude<Role, 'owner'>, allowed: string) => {
+  await signInForPluginRole(session, role)
+  const { householdId } = world
+  if (!householdId) throw new Error('No signed-in connector household')
+  await authorizeCurrentMcp(page, session, async (token) => {
+    const response = await callCurrentMcpTool(token, 'create_goal', {
+      household_id: householdId, revision: 0, confirmed: true, diner_id: null, title: 'Plan ahead',
+    })
+    if (allowed === 'true') {
+      expect(currentStructuredContent(response), JSON.stringify(response)).toMatchObject({
+        revision: 1, record: { title: 'Plan ahead', diner_id: null },
+      })
+    } else {
+      expect(response).toHaveProperty('result.isError', true)
+      expect((await planningRest(token).rpc('edit_connector_planning', {
+        p_household_id: householdId, p_revision: 0, p_action: 'create_goal', p_confirmed: true,
+        p_patch: { diner_id: null, title: 'Plan ahead' },
+      })).error).toMatchObject({ code: '42501' })
+    }
   })
   expect(world.lastTokenResponse?.ok).toBe(true)
 })

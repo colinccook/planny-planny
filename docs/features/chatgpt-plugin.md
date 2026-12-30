@@ -55,6 +55,17 @@ for the shared tool contracts, role restrictions and explicit-URL override.
   calendar days through today (UTC), including missed meals; the next 30
   days are separate. **None applied** counts as reviewed, not as a tick.
   Blank meals aren't failures. Use `list_events` for date-specific adjustments.
+- **`update_diner`** edits the portion category, the age estimate, or both.
+  The estimate overrides the birth-derived age in planning context without
+  editing or exposing birth fields; `null` clears it.
+- **`create_goal`** takes a title, optional planning detail and an active
+  diner ID, or `null` for a household goal. **`edit_goal`** changes an
+  active goal's title or detail (`null` clears the detail). **`archive_goal`**
+  retires a goal without deleting its past meal ticks.
+- Only Owners and Members can make these edits. The assistant reads planning
+  context, describes the exact change and waits for approval before calling
+  each edit with `confirmed: true` and the context's `household_id` and
+  `revision`. A changed household or stale revision requires new approval.
 - **`add_meal_goal_ticks`** accepts a meal ID and outcome IDs with evidence.
   The assistant can do this while planning or logging a meal, or when asked
   to review meals. It should leave uncertain or contradictory goals unticked
